@@ -1,0 +1,97 @@
+# 星空スポット探索（共有版・GitHub Pages 対応）
+
+観測地の候補を登録しておくと、選んだ夜の **雲量予報（4モデル）・空の暗さ（光害）・月・薄明・路面（雪・凍結）** をまとめて見比べ、「晴れ × 暗さ × 近さ」のおすすめ順に並べる Web サイトです。SCW・Windy・meteoblue（シーイング）・ストリートビューも1画面で開けます。
+
+地文研究会の中で引き継げるよう、個人の Googleマップのリストへの依存をなくし、**各自がブラウザ内でスポットを登録・保存する** 形にしています。
+使い方の説明書は `manual/manual.pdf`（LaTeX の元ファイルは `manual/manual.tex`）。
+
+## 部員の使い方
+
+部内で共有されている URL を開くだけで、**Mac・Windows・iPhone・Android のすべて** でそのまま使えます（アプリのインストールや Zip 展開は不要です）。
+
+1. 共有された URL をブラウザで開く。
+2. 初回は一覧の「天文部共有リスト（○ か所）を取り込む」ボタンを押すと、部のおすすめ観測地をまとめて登録できます。
+3. スマホでよく使うときは、ホーム画面に追加しておくとアプリのように1タップで開けます。
+   - **iPhone（Safari）**：下の共有ボタン →「ホーム画面に追加」
+   - **Android（Chrome）**：右上のメニュー（⋮）→「ホーム画面に追加」
+
+## スポットの保存先
+
+- 登録したスポットは **その端末・そのブラウザの中**（`localStorage`）にだけ保存されます。サーバーには送信・保存されません。
+- そのため、別の端末や別のブラウザで開くと空に見えます。端末を移すとき・バックアップするときは「取り込み・書き出し」→「ファイルに保存」で JSON にし、別の端末で「ファイルを選ぶ」から取り込みます。
+- ブラウザの履歴・サイトデータを消すとスポットも消えます。プライベートブラウズ（シークレットモード）では保存されません。
+
+## 取り込める形式
+
+- 天文部共有リスト（ボタン1つで取り込み）
+- このサイトで書き出した JSON
+- KML / KMZ（Googleマイマップの「KMLにエクスポート」で書き出したもの。点のみ）
+- GeoJSON（Point のみ）
+- 1行に1か所のテキスト・CSV：Googleマップの長いURL（`google.com/maps/...`）、`35.12, 138.45`、`名前, 緯度, 経度`、`35°16'57.7"N 140°17'50.5"E 名前` など
+
+登録済みの場所から 30 m 以内のものは重複として飛ばします（既存スポットの住所が空のときは自動で補完します）。
+
+## GitHub Pages での公開手順（初回・管理者向け）
+
+このフォルダの中身を **共有版専用の GitHub リポジトリ** に置いて GitHub Pages を有効にすると、無料で公開できます（光害データ 21 MB・61 MB も GitHub の 100 MB/ファイル上限に収まるため無加工でそのまま動きます）。
+
+> **重要**：個人版の `data/spots.json`（個人の Googleマップリスト）が含まれるリポジトリは公開（Public）にせず、必ずこの `共有版/` の中身だけを新しい専用リポジトリに入れてください。
+
+1. GitHub で共有版用の新しい Public リポジトリ（例：`hoshizora-spots`）を作成する。
+2. このフォルダ（`共有版/`）の中身をリポジトリのルートに push する（初回）：
+
+   ```bash
+   cd 共有版
+   git init -b main
+   git add .
+   git commit -m "Initial publish"
+   git remote add origin https://github.com/<ユーザ名>/<リポジトリ名>.git
+   git push -u origin main
+   ```
+
+3. GitHub のリポジトリ画面 → **Settings** → **Pages** を開く。
+4. **Build and deployment** の Source を **Deploy from a branch**、Branch を **`main`** / **`/(root)`** にして **Save** を押す。
+5. 1〜2分ほど待つと `https://<ユーザ名>.github.io/<リポジトリ名>/` で公開されます。この URL を部内に共有してください。
+
+### 検索エンジン非表示について
+
+`robots.txt`（全クロール拒否）と `index.html` の `<meta name="robots" content="noindex, nofollow">` を入れてあるため、Google 検索などには載らず、URL を知っている人だけが開く形で運用できます。
+
+## 天文部共有リストを更新する（管理者向け）
+
+1. 自分のブラウザでサイトを開き、配りたいスポットを登録しておく。
+2. 「取り込み・書き出し」→「天文部共有リスト」の「共有リストを作る・更新する（管理者向け）」を開く。
+3. 共有したい場所にだけチェックを入れ、「選んだ ○ か所を club_spots.json に書き出す」を押すと `club_spots.json` がダウンロードされる。
+4. GitHub リポジトリの `data/club_spots.json` をそのファイルで置き換える（GitHub の Web 画面から `data` フォルダを開き **Add file → Upload files** でドラッグ＆ドロップして Commit するだけでも更新できます）。
+5. 1〜2分で反映され、部員が「取り込み・書き出し」→「天文部共有リスト」→「取り込む」を押すと、新しく増えた場所だけが追加されます。
+
+## データの出典・ライセンス
+
+- 光害: REI-NSB Japan Dataset 2024（Sano & Iwabuchi, CC BY-NC 4.0）。データ: https://doi.org/10.5281/zenodo.22795811 ／ 論文: Sano & Iwabuchi (2026), Advances in Atmospheric Sciences, https://doi.org/10.1007/s00376-026-6135-0
+  `data/lightpollution/2024_cog_3857.tif` は Zenodo の元データ（2024.tif の全天の明るさ）に自然光 0.171168 mcd/m² を足して NSB に直し、Web メルカトルの COG に加工したもの。**非営利・出典表示** の条件で使ってください。
+- 光害（補完・比較用）: World Atlas 2015（Falchi et al. 2016, CC BY-NC 4.0）。データ: GFZ Data Services, https://doi.org/10.5880/GFZ.1.4.2016.001 ／ 論文: Science Advances 2, e1600377, https://doi.org/10.1126/sciadv.1600377
+  `data/lightpollution/wa2015_nsb_3857.tif` は GFZ 配布の元データ（人工光の天頂輝度）に自然光 0.171168 mcd/m² を足して NSB に直し、約1km解像度の COG に加工したもの。
+  REI-NSB（全天・2024年）より暗く出るため、補完に使うときは日本で両方に値がある画素から作った換算表で REI-NSB 相当に直しています（一覧の点線の枠）。
+- 光害データのライセンス（CC BY-NC 4.0）: https://creativecommons.org/licenses/by-nc/4.0/deed.ja
+  出典の表示を残したままなら無料・広告なしの Web サイトで公開できますが、**非営利に限ります**（有料化や広告の掲載はできません）。
+- 雲量・気温・降水・降雪など: Open-Meteo（ECMWF IFS / NOAA GFS / DWD ICON / 気象庁 MSM、CC BY 4.0）。
+- 車の所要時間: OSRM（router.project-osrm.org のデモサーバー）、道路データ © OpenStreetMap contributors（ODbL）。現在地は約1km単位に丸めて送ります。渋滞・通行止めは考えない目安です。
+- 地図: 国土地理院 地理院タイル。地名検索・地域名補完: OpenStreetMap（Photon）・国土地理院。
+- SCW・Windy・meteoblue・Googleマップ（ストリートビュー）は各サービスの埋め込み・リンクです。
+
+## ファイル構成
+
+```
+.nojekyll                  GitHub Pages で Jekyll を無効化
+robots.txt                 検索エンジンからのクロールを拒否
+index.html, css/, js/      サイト本体
+  js/spotstore.js          スポットの保存（localStorage）・書き出し
+  js/importer.js           取り込むファイル・テキストの読み取り
+  js/importdialog.js       「取り込み・書き出し」画面
+  js/help.js               右上の「説明」（データと表示の見方）
+vendor/                    同梱ライブラリ（MapLibre GL / COG Protocol / GeoTIFF / SunCalc）
+data/club_spots.json       天文部共有リスト
+data/lightpollution/       光害データ（REI-NSB 2024、World Atlas 2015）
+icons/, manifest.webmanifest  スマホの「ホーム画面に追加」用アイコン・設定
+manual/                    取扱説明書（LaTeX と PDF）
+```

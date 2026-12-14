@@ -1,0 +1,15 @@
+{
+  "name": "星空スポット探索",
+  "short_name": "星空スポット",
+  "description": "観測地の雲量予報・光害・月を1画面で見比べる星空スポット探索サイト",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#070a12",
+  "theme_color": "#070a12",
+  "lang": "ja",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

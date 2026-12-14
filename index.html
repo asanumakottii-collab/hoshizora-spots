@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#070a12">
+<meta name="robots" content="noindex, nofollow">
+<meta name="app-id" content="hoshizora-share">
+<meta name="description" content="観測地の雲量予報・光害・月・SCW・Windy・meteoblue を1画面で見比べる、地文研究会向けの星空スポット探索サイト">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="星空スポット">
+<title>星空スポット探索</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23070a12'/%3E%3Cpath d='M16 5l2.6 7.4L26 15l-7.4 2.6L16 25l-2.6-7.4L6 15l7.4-2.6z' fill='%23ffcf6b'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="vendor/maplibre-gl.css">
+<link rel="stylesheet" href="css/app.css">
+<script src="vendor/maplibre-gl.js"></script>
+<script src="vendor/maplibre-cog-protocol.js"></script>
+<script src="vendor/geotiff.js"></script>
+<script src="vendor/suncalc.js"></script>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 4l2.8 8.2L27 15l-8.2 2.8L16 26l-2.8-8.2L5 15l8.2-2.8z"/></svg>
+    <span>星空スポット探索</span>
+  </div>
+  <nav class="nights" id="nights" aria-label="観測する夜"></nav>
+  <button type="button" class="help-btn" id="helpBtn" title="データと表示の見方（光害・4モデル・SCW・路面・所要時間など）">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 17h-2v-2h2zm2.07-7.75-.9.92A3.4 3.4 0 0 0 13 15h-2v-.5a4 4 0 0 1 1.17-2.83l1.24-1.26A1.96 1.96 0 0 0 14 9a2 2 0 0 0-4 0H8a4 4 0 0 1 8 0c0 .88-.36 1.68-.93 2.25z"/></svg>説明
+  </button>
+  <button type="button" class="moon-badge" id="moonBadge" title="選択した夜の月（タップで月齢・月の出・月の入）" aria-haspopup="true" aria-expanded="false" aria-controls="moonPop"></button>
+  <div class="top-actions">
+    <button class="icon-btn" id="redBtn" title="赤色ナイトモード（暗順応を保つ）" aria-pressed="false">
+      <svg viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+    </button>
+  </div>
+</header>
+<div class="moon-pop" id="moonPop" role="dialog" aria-label="月の詳細" hidden></div>
+
+<main class="layout" id="layout" data-view="map">
+  <!-- スポット一覧 -->
+  <section class="pane list-pane" id="listPane" aria-label="スポット一覧">
+    <div class="list-tools">
+      <div class="row">
+        <input type="search" id="q" placeholder="スポット名・地域で絞り込み" autocomplete="off">
+        <button class="chip-btn accent" id="addSpotBtn" title="スポットを1か所ずつ追加">＋ 追加</button>
+      </div>
+      <div class="list-meta">
+        <span id="listCount"></span>
+        <span class="spacer"></span>
+        <button class="chip-btn small" id="ioBtn" title="天文部共有リスト・ファイル・URLから取り込む／書き出す">取り込み・書き出し</button>
+        <button class="chip-btn small" id="locBtn" title="現在地を取り直して、おすすめ順（近さ×晴れ×暗さ）に反映">現在地</button>
+      </div>
+      <div class="list-status" id="listStatus" hidden></div>
+    </div>
+    <ol class="spot-list" id="spotList"></ol>
+  </section>
+
+  <!-- 地図 -->
+  <section class="pane map-pane" aria-label="地図">
+    <div id="map"></div>
+    <button class="pane-toggle left" id="toggleList" aria-controls="listPane" aria-expanded="true">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.4 7.4 14 6l-6 6 6 6 1.4-1.4L10.8 12z"/></svg><span class="pt-label">一覧</span>
+    </button>
+    <button class="pane-toggle right" id="toggleDetail" aria-controls="detailPane" aria-expanded="true">
+      <span class="pt-label" id="toggleDetailLabel">詳細</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.4 7.4 14 6l-6 6 6 6 1.4-1.4L10.8 12z"/></svg>
+    </button>
+    <button class="map-panel-open" id="mapPanelOpen" aria-controls="mapPanel" aria-expanded="true" hidden title="地図設定を表示">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16.5 4.6 10.8 3 12l9 7 9-7-1.6-1.2zM12 14l9-7-9-7-9 7z" transform="translate(0 2.5)"/></svg><span>地図設定</span>
+    </button>
+    <div class="map-panel" id="mapPanel">
+      <button class="mp-close" id="mapPanelClose" aria-controls="mapPanel" title="地図設定を隠す" aria-label="地図設定を隠す">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.4 7.4 14 6l-6 6 6 6 1.4-1.4L10.8 12z"/></svg>
+      </button>
+      <div class="mp-row">
+        <label class="switch"><input type="checkbox" id="lpToggle" checked><span>光害マップ</span></label>
+      </div>
+      <div class="mp-row">
+        <select id="lpSource" aria-label="光害データ"></select>
+      </div>
+      <div class="mp-row">
+        <input type="range" id="lpOpacity" min="0" max="1" step="0.05" value="0.55" aria-label="光害レイヤーの濃さ">
+      </div>
+      <div class="mp-row">
+        <select id="basemap" aria-label="背景地図">
+          <option value="pale">背景：淡色（暗め）</option>
+          <option value="std">背景：標準地図</option>
+          <option value="photo">背景：航空写真</option>
+        </select>
+      </div>
+      <details class="legend-box" id="legendBox" open>
+        <summary>凡例</summary>
+        <div class="legend" id="legend"></div>
+        <div class="map-hint">地図をクリックすると、リスト外の地点も調べられます</div>
+      </details>
+    </div>
+  </section>
+
+  <!-- 詳細 -->
+  <section class="pane detail-pane" id="detailPane" aria-label="スポット詳細">
+    <div class="empty" id="detailEmpty">
+      <p>左の一覧か地図のピンからスポットを選んでください。</p>
+      <p class="muted">選んだ夜の4モデル雲量・SCW・Windy・meteoblue・ストリートビューをここにまとめて表示します。登録していない場所も、地図をクリックして「この地点を調べる」で見られます。</p>
+    </div>
+    <div class="detail" id="detail" hidden>
+      <div class="d-head">
+        <div class="d-title">
+          <div class="d-name-row">
+            <h1 id="dName"></h1>
+            <div class="d-actions" id="dActions"></div>
+            <div class="d-links">
+              <button type="button" class="route-btn" id="dFull" title="このタブを全画面で表示" hidden>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v2H6v4H4zm10 0h6v6h-2V6h-4zM4 14h2v4h4v2H4zm14 0h2v6h-6v-2h4z"/></svg>全画面</button>
+              <a class="route-btn" id="dRoute" target="_blank" rel="noopener" title="Googleマップでこのスポットを開く">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>Googleマップ</a>
+            </div>
+          </div>
+          <div class="d-sub" id="dSub"></div>
+        </div>
+      </div>
+      <div class="tabs" role="tablist" id="tabs">
+        <button role="tab" data-tab="summary" aria-selected="true">予報まとめ</button>
+        <button role="tab" data-tab="scene">現地の様子</button>
+        <button role="tab" data-tab="scw">SCW</button>
+        <button role="tab" data-tab="windy">Windy</button>
+        <button role="tab" data-tab="seeing">meteoblue</button>
+      </div>
+      <!-- 全画面表示中だけ出る上端のバー（現地の様子・SCW・Windy） -->
+      <div class="fs-bar" id="fsBar">
+        <span class="fs-title" id="fsTitle"></span>
+        <button type="button" class="chip-btn" id="fsClose">✕ 閉じる</button>
+      </div>
+      <div class="tab-body">
+        <div class="tab" data-tab="summary" id="tabSummary"></div>
+        <div class="tab" data-tab="scene" hidden>
+          <div class="frames-split">
+            <iframe id="svFrame" title="ストリートビュー" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
+            <div class="sv-map-wrap">
+              <div id="svMap"></div>
+              <div class="sv-map-tools">
+                <button type="button" class="chip-btn small" id="svBase">地図に切替</button>
+                <button type="button" class="chip-btn small" id="svBack">スポットに戻る</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="tab" data-tab="scw" hidden>
+          <iframe id="scwFrame" class="frame-fill" title="SCW" loading="lazy"></iframe>
+        </div>
+        <div class="tab" data-tab="windy" hidden>
+          <iframe id="windyFrame" class="frame-fill" title="Windy" loading="lazy"></iframe>
+        </div>
+        <div class="tab" data-tab="seeing" hidden>
+          <iframe id="mbFrame" class="frame-fill" title="meteoblue Astronomy Seeing" loading="lazy"></iframe>
+          <p class="mb-note" id="mbNote" hidden>meteoblue を読み込んでいます…</p>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<nav class="mobile-nav" id="mobileNav" aria-label="表示切替">
+  <button data-view="list">一覧</button>
+  <button data-view="map" aria-current="true">地図</button>
+  <button data-view="detail">詳細</button>
+</nav>
+
+<dialog class="dlg" id="spotDlg" aria-labelledby="dlgTitle">
+  <form id="spotForm" novalidate>
+    <h2 id="dlgTitle">スポットを追加</h2>
+    <label class="fld">場所
+      <input name="where" type="search" autocomplete="off" enterkeyhint="search" placeholder="地名・施設名で検索 / 座標 / GoogleマップのURL">
+    </label>
+    <div class="dlg-info" id="dlgInfo"></div>
+    <label class="fld">名前
+      <input name="sname" maxlength="80" autocomplete="off" placeholder="例：○○峠 駐車場">
+    </label>
+    <label class="fld"><span>メモ <small>（任意）</small></span>
+      <textarea name="snote" rows="2" maxlength="500" placeholder="トイレあり・南が開けている など"></textarea>
+    </label>
+    <p class="dlg-note">この端末のブラウザの中に保存されます（Googleマップには追加されません）。ほかの端末へ移すときは「取り込み・書き出し」を使ってください。</p>
+    <div class="dlg-error" id="dlgError" role="alert"></div>
+    <div class="dlg-actions">
+      <button type="button" class="danger-btn" id="dlgDelete" hidden>削除</button>
+      <span class="spacer"></span>
+      <button type="button" class="chip-btn" id="dlgCancel">キャンセル</button>
+      <button type="submit" class="primary-btn">保存</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="dlg io-dlg" id="ioDlg" aria-labelledby="ioTitle">
+  <div class="io">
+    <h2 id="ioTitle">スポットの取り込み・書き出し</h2>
+
+    <section class="io-sec" id="ioClub">
+      <h3>天文部共有リスト</h3>
+      <div class="io-row" id="ioClubHave" hidden><span id="ioClubInfo" class="muted"></span><button type="button" class="primary-btn" id="ioClubGo">取り込む</button></div>
+      <p class="dlg-note" id="ioClubNone">天文部共有リストを読み込めませんでした。</p>
+      <details class="io-make" id="ioClubMake">
+        <summary>共有リストを作る・更新する（管理者向け）</summary>
+        <div class="io-make-body">
+          <p class="dlg-note">配りたいスポットにチェックを入れて <code>club_spots.json</code> を書き出し、GitHub リポジトリの <code>data/club_spots.json</code> を置き換えると全員に反映されます。</p>
+          <div class="io-row io-pick-tools">
+            <button type="button" class="link-btn" id="ioPickAll">すべて選ぶ</button>
+            <button type="button" class="link-btn" id="ioPickNone">すべて外す</button>
+            <span class="spacer"></span>
+            <span class="muted" id="ioPickCount"></span>
+          </div>
+          <ul class="io-pick" id="ioPick"></ul>
+          <p class="io-off" id="ioPickWarn" hidden></p>
+          <div class="io-row">
+            <button type="button" class="primary-btn" id="ioClubSave">club_spots.json を書き出す</button>
+          </div>
+        </div>
+      </details>
+    </section>
+
+    <section class="io-sec">
+      <h3>ファイル・貼り付けから取り込む</h3>
+      <p class="dlg-note">このサイトで書き出したファイル（.json）、Googleマイマップの KML・KMZ、GeoJSON、または1行に1か所のテキスト（GoogleマップのURL・座標「35.12, 138.45」・「名前, 緯度, 経度」）。</p>
+      <div class="io-row">
+        <label class="chip-btn file-btn">ファイルを選ぶ<input type="file" id="ioFile" accept=".json,.geojson,.kml,.kmz,.csv,.txt"></label>
+      </div>
+      <textarea id="ioPaste" rows="3" placeholder="例）&#10;野辺山高原, 35.9493, 138.4725&#10;https://www.google.com/maps/place/…/@36.05,138.44,15z"></textarea>
+      <div class="io-row"><button type="button" class="chip-btn" id="ioPasteGo">貼り付けた内容を取り込む</button></div>
+    </section>
+
+    <div class="io-result" id="ioResult" role="status" hidden></div>
+
+    <section class="io-sec">
+      <h3>書き出す（バックアップ・ほかの人に渡す）</h3>
+      <div class="io-row">
+        <button type="button" class="chip-btn" id="ioSave">ファイルに保存</button>
+        <button type="button" class="chip-btn" id="ioShare" hidden>共有…</button>
+        <button type="button" class="chip-btn" id="ioCopy">文字としてコピー</button>
+      </div>
+    </section>
+
+    <div class="dlg-actions">
+      <button type="button" class="danger-btn" id="ioClear">すべて削除</button>
+      <span class="spacer"></span>
+      <button type="button" class="chip-btn" id="ioClose">閉じる</button>
+    </div>
+  </div>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
