@@ -132,7 +132,7 @@ function lpSourceDef(kind) {
   return { type: "raster", tiles: ["lpmix://{z}/{x}/{y}"], tileSize: 256, minzoom: 0, maxzoom: 8 };
 }
 
-export function addLightPollution(map, { opacity = 0.55, visible = true, source = "mix", beforeId } = {}) {
+export function addLightPollution(map, { opacity = 0.3, visible = true, source = "mix", beforeId } = {}) {
   setupProtocols();
   if (!LP_SOURCES[source]) source = "mix";
   map.addSource("lp", { ...lpSourceDef(source), attribution: LP_SOURCES[source].attribution });

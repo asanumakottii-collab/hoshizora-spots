@@ -40,7 +40,7 @@ const store = {
 
 const settings = {
   lpVisible: store.get("lpVisible", true),
-  lpOpacity: store.get("lpOpacity", 0.55),
+  lpOpacity: store.get("lpOpacity", 0.3),
   lpSource: store.get("lpSource", "mix"),
   basemap: store.get("basemap", "pale"),
   showLayers: store.get("showLayers", false),
