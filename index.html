@@ -203,23 +203,6 @@
       <h3>天文部共有リスト</h3>
       <div class="io-row" id="ioClubHave" hidden><span id="ioClubInfo" class="muted"></span><button type="button" class="primary-btn" id="ioClubGo">取り込む</button></div>
       <p class="dlg-note" id="ioClubNone">天文部共有リストを読み込めませんでした。</p>
-      <details class="io-make" id="ioClubMake">
-        <summary>共有リストを作る・更新する（管理者向け）</summary>
-        <div class="io-make-body">
-          <p class="dlg-note">配りたいスポットにチェックを入れて <code>club_spots.json</code> を書き出し、GitHub リポジトリの <code>data/club_spots.json</code> を置き換えると全員に反映されます。</p>
-          <div class="io-row io-pick-tools">
-            <button type="button" class="link-btn" id="ioPickAll">すべて選ぶ</button>
-            <button type="button" class="link-btn" id="ioPickNone">すべて外す</button>
-            <span class="spacer"></span>
-            <span class="muted" id="ioPickCount"></span>
-          </div>
-          <ul class="io-pick" id="ioPick"></ul>
-          <p class="io-off" id="ioPickWarn" hidden></p>
-          <div class="io-row">
-            <button type="button" class="primary-btn" id="ioClubSave">club_spots.json を書き出す</button>
-          </div>
-        </div>
-      </details>
     </section>
 
     <section class="io-sec" id="ioGmapsSec" hidden>

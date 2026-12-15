@@ -1,5 +1,5 @@
 // 「取り込み・書き出し」ダイアログ（Web公開版）
-import { listSpots, mergeSpots, replaceAll, exportData, isExportData, samePlace } from "./spotstore.js";
+import { listSpots, mergeSpots, replaceAll, exportData, isExportData } from "./spotstore.js";
 import { parseImport, extractKmz } from "./importer.js";
 import { hasApiBase, helperStatus, resolveMapUrl, fetchGmapsList } from "./helper.js";
 import { parseLocation } from "./spotdialog.js";
@@ -71,11 +71,6 @@ export function initImportDialog({ onChanged }) {
   });
   $("#ioPasteGo").addEventListener("click", () => importText($("#ioPaste").value, "", "貼り付けた内容"));
   $("#ioClubGo").addEventListener("click", importClub);
-  $("#ioClubMake").addEventListener("toggle", (e) => e.target.open && renderPicker());
-  $("#ioPick").addEventListener("change", updatePickCount);
-  $("#ioPickAll").addEventListener("click", () => setAllPicks(true));
-  $("#ioPickNone").addEventListener("click", () => setAllPicks(false));
-  $("#ioClubSave").addEventListener("click", saveClub);
   $("#ioSave").addEventListener("click", saveFile);
   $("#ioCopy").addEventListener("click", copyText);
   $("#ioShare").addEventListener("click", shareFile);
@@ -85,7 +80,6 @@ export function initImportDialog({ onChanged }) {
       replaceAll(undo);
       undo = null;
       onChange();
-      if ($("#ioClubMake").open) renderPicker();
       result(undoLabel);
     }
   });
@@ -149,10 +143,7 @@ function report(label, r, extra = []) {
     lines.push(`<div><button type="button" class="link-btn" data-undo>この取り込みを取り消す</button></div>`);
   }
   result(lines.join(""));
-  if (r.added.length || upd) {
-    onChange();
-    if ($("#ioClubMake").open) renderPicker();
-  }
+  if (r.added.length || upd) onChange();
 }
 
 async function withBusy(fn) {
@@ -260,57 +251,11 @@ function renderClub() {
   $("#ioClubHave").hidden = !club;
   $("#ioClubNone").hidden = !!club;
   if (club) $("#ioClubInfo").textContent = `${club.spots.length} か所${club.exported ? `（${new Date(club.exported).toLocaleDateString("ja-JP")} 時点）` : ""}`;
-  if ($("#ioClubMake").open) renderPicker();
 }
 function importClub() {
   return withBusy(async () => {
     if (!club) throw new Error("天文部共有リストがありません");
     report("天文部共有リスト", mergeSpots(club.spots));
-  });
-}
-
-// 管理者向け：自分のスポットから選んで club_spots.json を書き出す
-const inClub = (s) => !!club && club.spots.some((c) => samePlace(c, s));
-function renderPicker() {
-  const spots = listSpots();
-  $("#ioPick").innerHTML = spots.length
-    ? spots
-        .map(
-          (s) => `<li><label><input type="checkbox" data-id="${esc(s.id)}"${!club || inClub(s) ? " checked" : ""}>
-          <span class="io-pn">${esc(s.name)}</span>${inClub(s) ? `<span class="io-tag">共有中</span>` : ""}</label></li>`,
-        )
-        .join("")
-    : `<li class="io-pick-empty">登録したスポットがありません。先にスポットを追加・取り込みしてください。</li>`;
-  const lost = club ? club.spots.filter((c) => !spots.some((s) => samePlace(c, s))).length : 0;
-  $("#ioPickWarn").hidden = !lost;
-  $("#ioPickWarn").textContent = lost
-    ? `今の共有リストのうち ${lost} か所は、あなたのスポットに入っていないので、書き出すとリストから外れます。残すときは、先に上の「取り込む」を押してください。`
-    : "";
-  updatePickCount();
-}
-const pickedSpots = () => {
-  const ids = new Set([...$("#ioPick").querySelectorAll("input:checked")].map((x) => x.dataset.id));
-  return listSpots().filter((s) => ids.has(s.id));
-};
-function updatePickCount() {
-  const n = pickedSpots().length, all = listSpots().length;
-  $("#ioPickCount").textContent = all ? `${n} / ${all} か所を選択中` : "";
-  $("#ioClubSave").textContent = n ? `選んだ ${n} か所を club_spots.json に書き出す` : "club_spots.json を書き出す";
-  $("#ioClubSave").disabled = !n;
-}
-function setAllPicks(on) {
-  $("#ioPick").querySelectorAll("input").forEach((x) => (x.checked = on));
-  updatePickCount();
-}
-function saveClub() {
-  return withBusy(async () => {
-    const picked = pickedSpots();
-    if (!picked.length) throw new Error("共有リストに入れるスポットを選んでください");
-    const data = exportData(picked);
-    download(new File([JSON.stringify(data, null, 1)], "club_spots.json", { type: "application/json" }));
-    result(
-      `<div><b>club_spots.json</b>（${picked.length} か所）をダウンロードしました。</div><div>GitHub リポジトリの <b>data/club_spots.json</b> をこのファイルで置き換えると、部員の画面の「天文部共有リスト」に反映されます。</div>`,
-    );
   });
 }
 
@@ -377,6 +322,5 @@ function clearAll() {
   undoLabel = "削除を取り消して元に戻しました";
   replaceAll([]);
   onChange();
-  if ($("#ioClubMake").open) renderPicker();
   result(`${n} か所を削除しました。<button type="button" class="link-btn" data-undo>元に戻す</button>`);
 }
