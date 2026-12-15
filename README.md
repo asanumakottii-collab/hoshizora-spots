@@ -57,6 +57,18 @@
 
 `robots.txt`（全クロール拒否）と `index.html` の `<meta name="robots" content="noindex, nofollow">` を入れてあるため、Google 検索などには載らず、URL を知っている人だけが開く形で運用できます。
 
+## Googleマップ一括取り込み・短縮URL・気象庁積雪実況を有効にする（Cloudflare Worker・無料）
+
+`worker/worker.js` を Cloudflare Workers（無料枠：1日10万リクエスト）にデプロイして `index.html` に URL を1行書くだけで、GitHub Pages 上（PC・スマホ両方）で **Googleマップのリスト一括取り込み・短縮リンク（`maps.app.goo.gl`）展開・気象庁の解析積雪深（実況）** がすべて動くようになります。
+
+1. [Cloudflare](https://dash.cloudflare.com/) に無料アカウントでログインする。
+2. 左メニューの **Workers & Pages** → **Create** → **Start with Hello World!**（Worker 名は例：`hoshizora-api`）→ **Deploy**。
+3. **Edit code** を開き、エディタの中身をすべて消して `worker/worker.js` の内容をそのまま貼り付け → 右上の **Deploy** を押す。
+4. 表示された Worker の URL（例：`https://hoshizora-api.xxxx.workers.dev`）をコピーする。
+5. `index.html` の `<meta name="api-base" content="">` の `content=""` に貼り付けて commit & push する（GitHub の Web 画面から直接編集してもOK）。
+
+> ※別の GitHub アカウントへ引き継いだときは、Cloudflare Worker の **Settings → Variables and Secrets** に環境変数 `ALLOWED_ORIGINS`（値：`https://<新しいユーザ名>.github.io`）を追加するだけで移行できます。
+
 ## 天文部共有リストを更新する（管理者向け）
 
 1. 自分のブラウザでサイトを開き、配りたいスポットを登録しておく。
@@ -89,6 +101,9 @@ index.html, css/, js/      サイト本体
   js/importer.js           取り込むファイル・テキストの読み取り
   js/importdialog.js       「取り込み・書き出し」画面
   js/help.js               右上の「説明」（データと表示の見方）
+  js/helper.js             中継 API（Cloudflare Worker）の呼び出し
+  js/jmasnow.js            気象庁「今後の雪」解析積雪深の読み取り（中継 API 設定時に有効）
+worker/                    Cloudflare Worker 用の中継サーバー（worker.js / wrangler.toml）
 vendor/                    同梱ライブラリ（MapLibre GL / COG Protocol / GeoTIFF / SunCalc）
 data/club_spots.json       天文部共有リスト
 data/lightpollution/       光害データ（REI-NSB 2024、World Atlas 2015）

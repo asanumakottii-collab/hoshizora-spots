@@ -1,10 +1,28 @@
 // 「取り込み・書き出し」ダイアログ（Web公開版）
 import { listSpots, mergeSpots, replaceAll, exportData, isExportData, samePlace } from "./spotstore.js";
 import { parseImport, extractKmz } from "./importer.js";
+import { hasApiBase, helperStatus, resolveMapUrl, fetchGmapsList } from "./helper.js";
+import { parseLocation } from "./spotdialog.js";
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const LISTS_KEY = "hsc:gmapsLists";
 const CLUB_URL = "data/club_spots.json";
+
+const savedLists = () => {
+  try {
+    return JSON.parse(localStorage.getItem(LISTS_KEY) || "[]");
+  } catch {
+    return [];
+  }
+};
+const saveLists = (v) => {
+  try {
+    localStorage.setItem(LISTS_KEY, JSON.stringify(v.slice(0, 10)));
+  } catch {
+    /* ignore */
+  }
+};
 
 let onChange = () => {};
 let busy = false;
@@ -15,6 +33,22 @@ export function initImportDialog({ onChanged }) {
   onChange = onChanged;
   const dlg = $("#ioDlg");
   $("#ioClose").addEventListener("click", () => dlg.close());
+  $("#ioListGo")?.addEventListener("click", () => importList($("#ioListUrl").value));
+  $("#ioListUrl")?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.isComposing) {
+      e.preventDefault();
+      importList($("#ioListUrl").value);
+    }
+  });
+  $("#ioLists")?.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-reimport]");
+    if (b) importList(b.dataset.reimport);
+    const d = e.target.closest("[data-forget]");
+    if (d) {
+      saveLists(savedLists().filter((x) => x.url !== d.dataset.forget));
+      renderLists();
+    }
+  });
   $("#ioFile").addEventListener("change", async (e) => {
     const f = e.target.files?.[0];
     e.target.value = "";
@@ -57,12 +91,33 @@ export function initImportDialog({ onChanged }) {
   });
 }
 
-export function openImportDialog() {
+export async function openImportDialog() {
   const dlg = $("#ioDlg");
   result("");
+  renderLists();
   $("#ioShare").hidden = !canShareFiles();
   dlg.showModal();
   checkClub();
+  const sec = $("#ioGmapsSec");
+  if (sec) {
+    if (!hasApiBase()) sec.hidden = true;
+    else sec.hidden = !(await helperStatus());
+  }
+}
+
+function renderLists() {
+  const box = $("#ioLists");
+  if (!box) return;
+  const ls = savedLists();
+  box.innerHTML = ls.length
+    ? `<div class="io-sub">前に取り込んだリスト（もう一度取り込むと、新しく増えた場所だけ追加します）</div><ul class="io-lists">${ls
+        .map(
+          (x) => `<li><span class="io-lt">${esc(x.title)}</span><span class="muted">${x.count} か所・${new Date(x.at).toLocaleDateString("ja-JP")}</span>
+          <button type="button" class="chip-btn small" data-reimport="${esc(x.url)}">もう一度取り込む</button>
+          <button type="button" class="link-btn" data-forget="${esc(x.url)}" title="この一覧から外す（スポットは消えません）">外す</button></li>`,
+        )
+        .join("")}</ul>`
+    : "";
 }
 
 function result(html) {
@@ -114,6 +169,22 @@ async function withBusy(fn) {
   }
 }
 
+// ---- Googleマップのリスト（Cloudflare Worker 中継） ----
+function importList(raw) {
+  const url = (raw || "").trim();
+  return withBusy(async () => {
+    if (!url) throw new Error("リストの共有リンクを貼り付けてください");
+    if (!/^https?:\/\//i.test(url)) throw new Error("https:// で始まるリンクを貼り付けてください");
+    result(`<span class="muted">Googleマップのリストを読み込み中…</span>`);
+    const j = await fetchGmapsList(url);
+    const r = mergeSpots(j.spots);
+    saveLists([{ url, title: j.title, count: j.spots.length, at: Date.now() }, ...savedLists().filter((x) => x.url !== url)]);
+    renderLists();
+    $("#ioListUrl").value = "";
+    report(`リスト「${j.title}」（${j.spots.length} か所）`, r);
+  });
+}
+
 // ---- ファイル・貼り付け ----
 function importText(text, filename, label) {
   return withBusy(() => doImportText(text, filename, label));
@@ -129,9 +200,23 @@ async function doImportText(text, filename, label) {
   }
   const extra = [];
   if (p.unresolved.length) {
-    extra.push(
-      `<div class="warn">短い共有リンク（maps.app.goo.gl）${p.unresolved.length} 件はブラウザから直接読み取れませんでした。リンクを開いた先の長いURL（google.com/maps/…）か、Googleマップで場所を長押しして出る座標（35.12345, 138.12345）を貼るか、サイトで地名を検索して登録してください。</div>`,
-    );
+    if (await helperStatus()) {
+      let n = 0;
+      for (const u of p.unresolved) {
+        result(`<span class="muted">共有リンクを展開中… ${++n}/${p.unresolved.length}</span>`);
+        try {
+          const loc = parseLocation(await resolveMapUrl(u.url));
+          if (loc) p.items.push({ name: u.name || loc.name || `${loc.lat.toFixed(4)}, ${loc.lng.toFixed(4)}`, lat: loc.lat, lng: loc.lng });
+          else p.skipped.push(u.line);
+        } catch {
+          p.skipped.push(u.line);
+        }
+      }
+    } else {
+      extra.push(
+        `<div class="warn">短い共有リンク（maps.app.goo.gl）${p.unresolved.length} 件はブラウザから直接読み取れませんでした。リンクを開いた先の長いURL（google.com/maps/…）か、Googleマップで場所を長押しして出る座標（35.12345, 138.12345）を貼るか、サイトで地名を検索して登録してください。</div>`,
+      );
+    }
   }
   if (p.skipped.length) {
     extra.push(

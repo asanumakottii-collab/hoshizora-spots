@@ -2,6 +2,7 @@
 import { sampleLP, lpBest, nsbLabel, nsbCss } from "./lightpollution.js";
 import { searchPlaces, reversePref } from "./placesearch.js";
 import { addSpot, updateSpot, deleteSpot } from "./spotstore.js";
+import { hasApiBase, resolveMapUrl } from "./helper.js";
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -131,12 +132,28 @@ async function readWhere() {
     ctx.coords = null;
     return showInfo();
   }
+  let p = null;
   if (SHORT_LINK.test(text)) {
-    ctx.coords = null;
-    $("#dlgInfo").innerHTML = `<span class="err">短い共有リンク（maps.app.goo.gl）はブラウザから直接読み取れません</span><span class="muted">リンクを開いた先の長いURL（google.com/maps/…）か、Googleマップで場所を長押しして出る座標（35.12345, 138.12345）を貼るか、地名で検索して登録してください。</span>`;
-    return;
+    if (!hasApiBase()) {
+      ctx.coords = null;
+      $("#dlgInfo").innerHTML = `<span class="err">短い共有リンク（maps.app.goo.gl）はブラウザから直接読み取れません</span><span class="muted">リンクを開いた先の長いURL（google.com/maps/…）か、Googleマップで場所を長押しして出る座標（35.12345, 138.12345）を貼るか、地名で検索して登録してください。</span>`;
+      return;
+    }
+    $("#dlgInfo").innerHTML = `<span class="muted">共有リンクを展開中…</span>`;
+    try {
+      const full = await resolveMapUrl(text);
+      if (my !== seq) return;
+      p = parseLocation(full);
+      if (!p) throw new Error("このリンクからは座標を読み取れませんでした（場所のリンクを貼ってください）");
+    } catch (e) {
+      if (my !== seq) return;
+      ctx.coords = null;
+      $("#dlgInfo").innerHTML = `<span class="err">${esc(e.message || "リンクを展開できませんでした")}</span><span class="muted">代わりに、地名で検索する・地図をタップして「スポットに追加」・Googleマップで場所を長押しして出る座標（35.12345, 138.12345）を貼る、のどれかで登録できます。</span>`;
+      return;
+    }
+  } else {
+    p = parseLocation(text);
   }
-  const p = parseLocation(text);
   if (my !== seq) return;
   if (p) {
     ctx.coords = { lat: p.lat, lng: p.lng };

@@ -7,6 +7,7 @@ import { prefOf, reversePref } from "./placesearch.js";
 import { addLightPollution, setLightPollutionSource, LP_SOURCES, sampleMany, sampleLP, lpBest, nsbCss, nsbLabel, NSB_STOPS } from "./lightpollution.js";
 import { nightList, nightInfo, darkWindow, hm, mdw, jstParts, sunAlt, moonAlt, skyState, SKY_LABEL, moonSvg, moonPhaseName, moonEvents } from "./astro.js";
 import { roadRisk, roadTooltip } from "./road.js";
+import { fetchJmaSnow, jmaSnowCached, JMA_ENABLED } from "./jmasnow.js";
 import { fetchDrive, driveCached, fmtDuration } from "./drive.js";
 import { initPaneResize } from "./panesize.js";
 import { openHelp } from "./help.js";
@@ -1162,6 +1163,12 @@ async function renderSummary() {
     });
   }
   let d;
+  if (JMA_ENABLED) {
+    fetchJmaSnow(s.lat, s.lng).then(() => {
+      const el = $("#sumRoad");
+      if (el && state.sel === s && token === summaryToken && d) el.outerHTML = roadKv(s, info, d);
+    });
+  }
   try {
     d = await fetchDetail(s.lat, s.lng);
   } catch (e) {
@@ -1194,7 +1201,7 @@ function roadKv(s, info, d) {
   const head = `<span>路面（雪・凍結）</span>`;
   if (d === false) return `<div class="kv" id="sumRoad">${head}<b><small>予報を取得できず</small></b></div>`;
   if (!d) return `<div class="kv" id="sumRoad">${head}<b><small>読み取り中…</small></b></div>`;
-  const r = roadRisk(d, info, null);
+  const r = roadRisk(d, info, jmaSnowCached(s.lat, s.lng));
   return `<div class="kv road" id="sumRoad" title="${esc(roadTooltip(r))}" tabindex="0" role="button" aria-expanded="false">${head}<b>${r.label}</b><pre class="road-detail" hidden>${esc(roadTooltip(r))}</pre></div>`;
 }
 
@@ -1308,7 +1315,8 @@ function heatmapHtml(d, info) {
 }
 
 function sourcesHtml() {
-  return `<p class="sources">雲量・気温など: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>（ECMWF IFS 0.25° / NOAA GFS / DWD ICON / 気象庁 MSM、CC BY 4.0）。一覧の雲量は Open-Meteo の自動選択モデル。月・薄明は計算値。路面の判定はスポット地点だけの目安です。途中の峠・冬季閉鎖・チェーン規制は道路情報で確認してください。</p>`;
+  const jmaSrc = JMA_ENABLED ? `路面の積雪の実況: <a href="https://www.jma.go.jp/bosai/snow/" target="_blank" rel="noopener">気象庁「今後の雪」</a>の解析積雪深（出典: 気象庁ホームページ）。` : "";
+  return `<p class="sources">雲量・気温など: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>（ECMWF IFS 0.25° / NOAA GFS / DWD ICON / 気象庁 MSM、CC BY 4.0）。一覧の雲量は Open-Meteo の自動選択モデル。月・薄明は計算値。${jmaSrc}路面の判定はスポット地点だけの目安です。途中の峠・冬季閉鎖・チェーン規制は道路情報で確認してください。</p>`;
 }
 
 // ---------- URL ハッシュ（再読み込みしても同じ表示に戻る） ----------

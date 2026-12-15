@@ -9,6 +9,7 @@ import { nsbCss, nsbLabel, NSB_STOPS } from "./lightpollution.js";
 const appMeta = document.querySelector('meta[name="app-id"]');
 const SHARE = appMeta?.content === "hoshizora-share";
 const LOCAL_APP = !SHARE || appMeta?.dataset.mode === "local";
+const HAS_API = LOCAL_APP || !!(document.querySelector('meta[name="api-base"]')?.content || "").trim();
 const HOUR = 3600e3;
 const a = (href, text) => `<a href="${href}" target="_blank" rel="noopener">${text}</a>`;
 const lv = (i) => `<span class="h-lv ${ROAD_LEVELS[i].cls}">${ROAD_LEVELS[i].label}</span>`;
@@ -22,7 +23,7 @@ const SECTIONS = [
       <ul>
         <li><b>上の日付ボタン</b>…観測する夜を選びます。朝7時より前は、まだ「昨夜」を「今夜」として扱います。</li>
         <li><b>月の表示</b>（右上）…選んだ夜の月の形・月齢と、月の出・月の入り（月の出入りは画面の広いときだけ）。タップ（クリック）すると月齢・輝面比・月の出入り・南中・月のない暗夜をまとめて見られます。選んでいるスポットの位置で計算します（未選択なら長野県付近）。</li>
-        <li><b>一覧</b>…左の数字が空の暗さ（光害）、右の％が選んだ夜の雲量です。並びは「おすすめ順」（下の項目）。絞り込み欄でスポット名・都道府県・住所・メモを検索できます。${SHARE ? (LOCAL_APP ? "「＋ 追加」から1か所ずつ登録、「取り込み・書き出し」から天文部共有リスト・Googleマップのリスト・ファイルの取り込みやバックアップができます。" : "「＋ 追加」から1か所ずつ登録、「取り込み・書き出し」から天文部共有リストやファイル（JSON・KML/KMZ・GeoJSON・座標テキスト）の取り込みやバックアップができます。") : ""}</li>
+        <li><b>一覧</b>…左の数字が空の暗さ（光害）、右の％が選んだ夜の雲量です。並びは「おすすめ順」（下の項目）。絞り込み欄でスポット名・都道府県・住所・メモを検索できます。${SHARE ? (HAS_API ? "「＋ 追加」から1か所ずつ登録、「取り込み・書き出し」から天文部共有リスト・Googleマップのリスト・ファイルの取り込みやバックアップができます。" : "「＋ 追加」から1か所ずつ登録、「取り込み・書き出し」から天文部共有リストやファイル（JSON・KML/KMZ・GeoJSON・座標テキスト）の取り込みやバックアップができます。") : ""}</li>
         <li><b>地図</b>…ピンの色が選んだ夜の雲量（白いほど晴れ）。左上のパネル（閉じると「地図設定」ボタン）で光害マップや背景地図を切り替えられます。<b>地図をクリックすると、登録していない場所</b>も同じように調べられます。</li>
         <li><b>詳細</b>…「予報まとめ」「現地の様子（ストリートビュー）」「SCW」「Windy」「meteoblue」のタブで、選んだスポットの情報を切り替えて見ます。見出しの「全画面」で画面いっぱいに広げられます（<kbd>Esc</kbd> キーか「✕ 閉じる」で戻る）。</li>
         <li><b>月のボタン</b>（右上）…赤色ナイトモード。画面を赤くして、目の暗順応を保ちます。</li>
@@ -175,7 +176,7 @@ const SECTIONS = [
       const R = ROAD_RULE;
       const h = (ms) => Math.round(ms / HOUR);
       return `
-      <p>${LOCAL_APP ? "スポット地点の4モデルの予報（気温・降水・降雪・積雪）と、気象庁の積雪の実況から、その夜の路面の状態を4段階で出します。" : "スポット地点の4モデルの予報（気温・降水・降雪・積雪）から、その夜の路面の状態を4段階で出します。"}見る時間は<b>日没の${h(R.before)}時間前〜日の出の${h(R.after)}時間後</b>（行き・滞在・帰りの運転を含める）です。</p>
+      <p>${HAS_API ? "スポット地点の4モデルの予報（気温・降水・降雪・積雪）と、気象庁の積雪の実況から、その夜の路面の状態を4段階で出します。" : "スポット地点の4モデルの予報（気温・降水・降雪・積雪）から、その夜の路面の状態を4段階で出します。"}見る時間は<b>日没の${h(R.before)}時間前〜日の出の${h(R.after)}時間後</b>（行き・滞在・帰りの運転を含める）です。</p>
       <table class="h-tbl">
         <tr><th>判定</th><th>条件（モデルごと。上から順に当てはめる）</th></tr>
         <tr><td>${lv(3)}</td><td>見る時間の降雪が ${R.snowNight}cm 以上／積雪 ${R.snowDepth}cm 以上／見る時間の前${h(R.snowBack)}時間の降雪が ${R.snowRecent}cm 以上</td></tr>
@@ -185,7 +186,7 @@ const SECTIONS = [
       </table>
       <ul>
         <li><b>まとめ方</b>…<b>2つ以上のモデルが届いている段階のうち一番上</b>を出します（1つのモデルだけが厳しい予想のときは、それを外す多数決）。判定できるモデルが1つだけなら、その段階です。</li>
-        <li>見る時間の${Math.round(R.coverage * 100)}%以上に予報があるモデルだけを使います。予報の範囲外の夜は「判定できず」です。積雪の深さは MSM には無いので、ほかのモデルの値を使います。</li>${LOCAL_APP ? `
+        <li>見る時間の${Math.round(R.coverage * 100)}%以上に予報があるモデルだけを使います。予報の範囲外の夜は「判定できず」です。積雪の深さは MSM には無いので、ほかのモデルの値を使います。</li>${HAS_API ? `
         <li><b>気象庁の実況</b>…${a("https://www.jma.go.jp/bosai/snow/", "気象庁「今後の雪」")}の解析積雪深で、スポットに今積雪があれば、${h(R.jmaFresh)}時間以内の夜は「${ROAD_LEVELS[3].label}」、それより先の夜は少なくとも「${ROAD_LEVELS[2].label}」（融け残り）にします。日本国内のスポットだけです。</li>` : ""}
         <li>カードを<b>クリック（タップ）またはマウスを乗せる</b>と、モデルごとの判定と理由（降雪量・最低気温など）が出ます。</li>
       </ul>
@@ -226,10 +227,10 @@ const SECTIONS = [
         <li>${LOCAL_APP
           ? "<b>オフライン</b>…地図表示・光害・月・薄明の計算ライブラリと光害データは手元に同梱されているため、電波の届かない観測地でもスポット一覧・メモ・空の暗さ・月や薄明の時刻は確認できます（天気予報・背景地図・ストリートビューの取得には通信が必要）。"
           : "<b>通信</b>…光害データ・地図・天気予報の読み込みには通信が必要です（一度開いたページの一覧・メモ・月や薄明の時刻は端末内で計算します）。"}</li>
-        <li><b>スポットの座標</b>は、予報や地図を出すために Open-Meteo・SCW・Windy・meteoblue・Google（ストリートビュー・マップ）${LOCAL_APP ? "・気象庁（中継して取得）" : ""}に送られます。場所検索や追加時の地域名補完には OpenStreetMap（Photon）・国土地理院を使います。</li>
+        <li><b>スポットの座標</b>は、予報や地図を出すために Open-Meteo・SCW・Windy・meteoblue・Google（ストリートビュー・マップ）${HAS_API ? "・気象庁（中継して取得）" : ""}に送られます。場所検索や追加時の地域名補完には OpenStreetMap（Photon）・国土地理院を使います。</li>
         <li><b>現在地</b>は約1km単位に丸めて、所要時間の経路検索（OSRM）にだけ送ります。おすすめ順の距離は端末の中で計算します。</li>
         <li>${SHARE
-          ? `<b>スポットの保存先</b>…この端末のブラウザの中にだけ保存されます（別のブラウザでは別扱いになり、ブラウザのデータ消去で消えます）。ときどき「取り込み・書き出し」→「ファイルに保存」でバックアップしてください。取り込みは天文部共有リスト${LOCAL_APP ? "・Googleマップのリスト" : ""}・JSON・KML/KMZ・GeoJSON・URL/座標テキストに対応しています。`
+          ? `<b>スポットの保存先</b>…この端末のブラウザの中にだけ保存されます（別のブラウザでは別扱いになり、ブラウザのデータ消去で消えます）。ときどき「取り込み・書き出し」→「ファイルに保存」でバックアップしてください。取り込みは天文部共有リスト${HAS_API ? "・Googleマップのリスト" : ""}・JSON・KML/KMZ・GeoJSON・URL/座標テキストに対応しています。`
           : "スポットは Googleマップの「星」リストを定期的に確認して取り込みます（一覧の更新ボタンで今すぐ確認）。サイトで追加したスポットはこのサイトの中だけに保存されます。"}</li>
       </ul>`,
   },
@@ -241,7 +242,7 @@ const SECTIONS = [
         <li>雲量・気温など: ${a("https://open-meteo.com/", "Open-Meteo")}（ECMWF IFS 0.25° / NOAA GFS / DWD ICON / 気象庁 MSM、CC BY 4.0）</li>
         <li>光害: REI-NSB Japan Dataset（Sano &amp; Iwabuchi、データ ${a("https://doi.org/10.5281/zenodo.22795811", "doi:10.5281/zenodo.22795811")} ／ 論文 Adv. Atmos. Sci. (2026) ${a("https://doi.org/10.1007/s00376-026-6135-0", "doi:10.1007/s00376-026-6135-0")}）、${a("https://creativecommons.org/licenses/by-nc/4.0/deed.ja", "CC BY-NC 4.0")}。元データ（全天の明るさ）に自然光を足して NSB に直し、Web メルカトルの COG に加工しています</li>
         <li>光害（補完・比較用）: World Atlas 2015（Falchi et al. 2016、${a("https://doi.org/10.5880/GFZ.1.4.2016.001", "GFZ Data Services")} ／ ${a("https://doi.org/10.1126/sciadv.1600377", "Sci. Adv. 2, e1600377")}）、${a("https://creativecommons.org/licenses/by-nc/4.0/deed.ja", "CC BY-NC 4.0")}。元データ（人工光の天頂輝度）に自然光を足して NSB に直し、約1km 解像度の COG に加工しています</li>
-        <li>光害データはどちらも<b>非営利</b>の利用に限ります（出典を表示すれば、部の外にも非営利で配れます）</li>${LOCAL_APP ? `
+        <li>光害データはどちらも<b>非営利</b>の利用に限ります（出典を表示すれば、部の外にも非営利で配れます）</li>${HAS_API ? `
         <li>積雪の実況: ${a("https://www.jma.go.jp/bosai/snow/", "気象庁「今後の雪」")}（出典: 気象庁ホームページ）</li>` : ""}
         <li>車の経路: ${a("https://project-osrm.org/", "OSRM")} / © ${a("https://www.openstreetmap.org/copyright", "OpenStreetMap contributors")}</li>
         <li>背景地図・地名検索: ${a("https://maps.gsi.go.jp/development/ichiran.html", "国土地理院（地理院タイル・地名検索・逆ジオコーダ）")} / OpenStreetMap（${a("https://photon.komoot.io/", "Photon")}）</li>
