@@ -4,7 +4,7 @@ import { initSpotDialog, openSpotDialog } from "./spotdialog.js";
 import { initImportDialog, openImportDialog, peekClubList, importClubQuick } from "./importdialog.js";
 import { listSpots, samePlace, patchSpotAddrs } from "./spotstore.js";
 import { prefOf, reversePref } from "./placesearch.js";
-import { addLightPollution, setLightPollutionSource, LP_SOURCES, sampleMany, sampleLP, lpBest, nsbCss, nsbLabel, NSB_STOPS } from "./lightpollution.js";
+import { addLightPollution, setLightPollutionSource, LP_SOURCES, sampleMany, sampleLP, lpBest, nsbCss, nsbRgb, nsbLabel, NSB_STOPS } from "./lightpollution.js";
 import { nightList, nightInfo, darkWindow, hm, mdw, jstParts, sunAlt, moonAlt, skyState, SKY_LABEL, moonSvg, moonPhaseName, moonEvents } from "./astro.js";
 import { roadRisk, roadTooltip } from "./road.js";
 import { fetchJmaSnow, jmaSnowCached, JMA_ENABLED } from "./jmasnow.js";
@@ -48,6 +48,7 @@ const settings = {
   showList: store.get("showList", true),
   showDetail: store.get("showDetail", true),
   showMapPanel: store.get("showMapPanel", true),
+  paneKeys: store.get("paneKeys", true), // [ ] キーで一覧・詳細を開閉する（説明の画面で切れる）
 };
 let paneSize = null; // 一覧・詳細の幅（panesize.js）
 const setSetting = (k, v) => {
@@ -236,6 +237,7 @@ function bindUI() {
   });
   applyPanes();
   applyMapPanel();
+  watchMapWidth();
   $("#mapPanelClose").addEventListener("click", () => toggleMapPanel(false));
   $("#mapPanelOpen").addEventListener("click", () => toggleMapPanel(true));
   $("#toggleList").addEventListener("click", () => togglePane("list"));
@@ -249,10 +251,21 @@ function bindUI() {
     }
     if (e.metaKey || e.ctrlKey || e.altKey || e.isComposing || isMobile()) return;
     if (e.target.closest?.("input, textarea, select, [contenteditable]") || document.querySelector("dialog[open]")) return;
+    if (!settings.paneKeys) return;
     if (e.key === "[") togglePane("list");
     else if (e.key === "]") togglePane("detail");
   });
-  $("#helpBtn").addEventListener("click", () => openHelp());
+  $("#helpBtn").addEventListener("click", () => {
+    openHelp();
+    const k = $("#hPaneKeys");
+    if (k) k.checked = settings.paneKeys;
+  });
+  // 説明の画面の「[ ] キーで一覧・詳細を開閉する」
+  document.addEventListener("change", (e) => {
+    if (e.target.id !== "hPaneKeys") return;
+    setSetting("paneKeys", e.target.checked);
+    applyPanes(); // 開閉ボタンの説明（title）からキーの案内を外す・戻す
+  });
   $("#moonBadge").addEventListener("click", () => toggleMoonPop());
   document.addEventListener("pointerdown", (e) => {
     if (!$("#moonPop").hidden && !e.target.closest("#moonPop, #moonBadge")) toggleMoonPop(false);
@@ -275,6 +288,24 @@ function bindUI() {
     if (b?.dataset.empty === "add") openAdd();
     if (b?.dataset.empty === "io") openImportDialog();
   });
+  const sl = $("#spotList");
+  sl.addEventListener("pointerenter", (e) => {
+    if (e.pointerType === "mouse") listHold.pointer = true;
+  });
+  sl.addEventListener("pointerleave", () => {
+    listHold.pointer = false;
+    flushList();
+  });
+  const holdForTouch = () => {
+    listHold.touchUntil = Date.now() + 1500;
+    clearTimeout(holdForTouch.t);
+    holdForTouch.t = setTimeout(flushList, 1600);
+  };
+  sl.addEventListener("touchstart", holdForTouch, { passive: true });
+  sl.addEventListener("scroll", () => {
+    if (Date.now() < listHold.touchUntil) holdForTouch();
+  }, { passive: true });
+  sl.addEventListener("focusout", () => setTimeout(flushList));
   $("#spotList").addEventListener("keydown", (e) => {
     if (e.key !== "Enter" && e.key !== " ") return;
     const li = e.target.closest("[data-i]");
@@ -315,6 +346,17 @@ function bindUI() {
   $("#tabs").addEventListener("click", (e) => {
     const b = e.target.closest("[data-tab]");
     if (b) setTab(b.dataset.tab);
+  });
+  $("#tabs").addEventListener("keydown", (e) => {
+    const tabs = $$("#tabs [role=tab]");
+    const i = tabs.indexOf(e.target);
+    if (i < 0) return;
+    const next = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
+    if (next == null) return;
+    e.preventDefault();
+    const b = tabs[(next + tabs.length) % tabs.length];
+    setTab(b.dataset.tab);
+    b.focus();
   });
   $("#mobileNav").addEventListener("click", (e) => {
     const b = e.target.closest("[data-view]");
@@ -362,14 +404,28 @@ function bindUI() {
 
 // ---- 一覧・詳細パネルの開閉 ----
 // 地図左上の設定パネル（光害・背景・凡例）の表示/非表示
+// PC で地図の列が狭いとき（一覧と詳細を両方開いた小さめの画面）は、パネルが地図をほぼ覆ってしまうので
+// 「地図設定」ボタンに畳んでおく。そのあと自分で開いたら、狭いままでも開いておく
+const mapPanelFit = { narrow: false, forced: false };
+const mapPanelShown = () => settings.showMapPanel && (!mapPanelFit.narrow || mapPanelFit.forced);
+function watchMapWidth() {
+  new ResizeObserver(() => {
+    const narrow = !isMobile() && $("#map").clientWidth < 420;
+    if (narrow === mapPanelFit.narrow) return;
+    mapPanelFit.narrow = narrow;
+    if (!narrow) mapPanelFit.forced = false;
+    applyMapPanel();
+  }).observe($("#map"));
+}
 function applyMapPanel() {
-  const on = settings.showMapPanel;
+  const on = mapPanelShown();
   $("#mapPanel").hidden = !on;
   $("#mapPanelOpen").hidden = on;
   $("#mapPanelOpen").setAttribute("aria-expanded", String(on));
 }
-function toggleMapPanel(on = !settings.showMapPanel) {
+function toggleMapPanel(on = !mapPanelShown()) {
   setSetting("showMapPanel", on);
+  mapPanelFit.forced = on && mapPanelFit.narrow;
   applyMapPanel();
   (on ? $("#mapPanelClose") : $("#mapPanelOpen")).focus();
 }
@@ -381,8 +437,9 @@ function applyPanes() {
   const tl = $("#toggleList"), td = $("#toggleDetail");
   tl.setAttribute("aria-expanded", String(settings.showList));
   td.setAttribute("aria-expanded", String(settings.showDetail));
-  tl.title = settings.showList ? "一覧を隠す（[ キー）" : "一覧を表示（[ キー）";
-  td.title = settings.showDetail ? "詳細を隠す（] キー）" : "詳細を表示（] キー）";
+  const k = (c) => (settings.paneKeys ? `（${c} キー）` : "");
+  tl.title = (settings.showList ? "一覧を隠す" : "一覧を表示") + k("[");
+  td.title = (settings.showDetail ? "詳細を隠す" : "詳細を表示") + k("]");
   updateDetailToggleLabel();
   paneSize?.apply(); // 片方を開閉したとき、もう片方の幅が収まるよう詰め直す
   requestAnimationFrame(() => map?.resize());
@@ -783,11 +840,29 @@ function score(s) {
 }
 const bySpotScore = (a, b) => score(b) - score(a) || (a.dist ?? 1e9) - (b.dist ?? 1e9);
 
+// 一覧の上にマウスがあるとき・一覧の中にフォーカスがあるとき・指でスクロールした直後は、
+// 雲量予報や光害値が届いても並び順を変えない（押そうとした行が動かないように）。離れたら並べ直す
+const listHold = { pointer: false, touchUntil: 0, order: null, dirty: false };
+const listHeld = () => listHold.pointer || Date.now() < listHold.touchUntil || $("#spotList").contains(document.activeElement);
+function flushList() {
+  if (listHold.dirty && !listHeld()) renderList();
+}
+
 function renderList() {
   const q = state.q.toLowerCase();
   const rows = state.spots.filter((s) => !q || `${s.name} ${s.pref} ${s.addr} ${s.note}`.toLowerCase().includes(q));
   rows.sort(bySpotScore);
+  listHold.dirty = false;
+  if (listHold.order && listHeld()) {
+    const pos = new Map(listHold.order.map((i, k) => [i, k]));
+    const kept = [...rows].sort((a, b) => (pos.get(a.i) ?? 1e9) - (pos.get(b.i) ?? 1e9));
+    listHold.dirty = kept.some((s, k) => s !== rows[k]);
+    rows.splice(0, rows.length, ...kept);
+  }
+  listHold.order = rows.map((s) => s.i);
+  const focusedI = document.activeElement?.closest?.("#spotList [data-i]")?.dataset.i;
   if (!state.spots.length) {
+    listHold.order = null;
     $("#listCount").textContent = "0 か所";
     const clubBtn = state.clubMeta
       ? `<button class="primary-btn" data-empty="club">天文部共有リスト（${state.clubMeta.spots.length} か所）を取り込む</button>`
@@ -805,13 +880,15 @@ function renderList() {
     .map((s) => {
       const where = s.pref || (s.addr ? s.addr.replace(/^〒\S+\s*/, "").slice(0, 10) : "");
       const sub = [where, s.dist != null ? `${Math.round(s.dist)} km` : ""].filter(Boolean).join(" · ");
-      return `<li data-i="${s.i}" class="spot${s.i === selI ? " selected" : ""}" tabindex="0">
+      return `<li data-i="${s.i}" class="spot${s.i === selI ? " selected" : ""}"${s.i === selI ? ' aria-current="true"' : ""} tabindex="0">
         ${nsbChip(s.lp)}
         <div class="s-main"><div class="s-name">${esc(s.name)}</div><div class="s-sub">${esc(sub) || "&nbsp;"}</div></div>
         ${cloudPill(s.cloud)}
       </li>`;
     })
     .join("");
+  // 描き直してもキーボードの位置を失わないように
+  if (focusedI != null) $(`#spotList [data-i="${focusedI}"]`)?.focus({ preventScroll: true });
 }
 
 // 空の暗さのチップ。lp = { rei, wa }。REI-NSB が無いところは WA2015 の値を点線の枠で出す
@@ -820,12 +897,11 @@ function nsbChip(lp) {
   if (b === undefined) return `<span class="nsb loading" title="読み取り中">…</span>`;
   if (b == null) return `<span class="nsb none" title="光害データなし">—</span>`;
   const { v, src } = b;
-  const dark = v >= 20.6;
   const title =
     src === "wa"
       ? `空の暗さ ${v.toFixed(2)} mag/arcsec²（${nsbLabel(v)}）— REI-NSB にデータが無いため World Atlas 2015（${lp.wa.toFixed(2)}）を REI-NSB 相当に換算して補完`
       : `空の暗さ ${v.toFixed(2)} mag/arcsec²（${nsbLabel(v)}）— REI-NSB 2024${lp.wa != null ? ` / WA2015 ${lp.wa.toFixed(2)}` : ""}`;
-  return `<span class="nsb${dark ? " dark" : ""}${src === "wa" ? " alt" : ""}" style="--c:${nsbCss(v)}" title="${title}">${v.toFixed(1)}</span>`;
+  return `<span class="nsb${src === "wa" ? " alt" : ""}" style="--c:${nsbCss(v)};--t:${inkOn(nsbRgb(v))}" title="${title}">${v.toFixed(1)}</span>`;
 }
 // 地図クリックのポップアップ: 2つのデータを並べる
 function lpPopupHtml(lp) {
@@ -841,14 +917,23 @@ function lpPopupHtml(lp) {
 }
 function cloudPill(c) {
   if (c == null) return `<span class="cloud na" title="雲量予報なし">—</span>`;
-  return `<span class="cloud" style="--c:${cloudColor(c)};--t:${c > 55 ? "#0b1020" : "#eef2ff"}" title="選んだ夜の暗い時間の平均雲量">${c}%</span>`;
+  return `<span class="cloud" style="--c:${cloudColor(c)};--t:${inkOn(cloudRgb(c))}" title="選んだ夜の暗い時間の平均雲量">${c}%</span>`;
 }
 const cloudText = (c) => (c == null ? "雲量 —" : `雲量 ${c}%`);
 
-function cloudColor(v) {
+function cloudRgb(v) {
   const a = [14, 30, 64], b = [214, 220, 232];
   const f = clamp(v / 100, 0, 1);
-  return `rgb(${a.map((x, i) => Math.round(x + (b[i] - x) * f)).join(",")})`;
+  return a.map((x, i) => Math.round(x + (b[i] - x) * f));
+}
+const cloudColor = (v) => `rgb(${cloudRgb(v).join(",")})`;
+
+// 色の上に載せる数字の色。白と黒のうち、背景とのコントラスト比が高いほうを選ぶ
+// （白か黒のどちらかは必ず 4.58:1 以上になるので、どの背景色でも WCAG AA の 4.5:1 を満たす）
+function inkOn(rgb) {
+  const lin = (c) => ((c /= 255) <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  const l = 0.2126 * lin(rgb[0]) + 0.7152 * lin(rgb[1]) + 0.0722 * lin(rgb[2]);
+  return 1.05 / (l + 0.05) >= (l + 0.05) / 0.05 ? "#fff" : "#000";
 }
 
 // ---------- 現在地 ----------
@@ -884,8 +969,15 @@ function haversine(a, b) {
 function select(s, { fly } = {}) {
   state.sel = s;
   markSelectedOnMap();
-  $$("#spotList .spot.selected").forEach((el) => el.classList.remove("selected"));
-  if (!s.custom) $(`#spotList [data-i="${s.i}"]`)?.classList.add("selected");
+  $$("#spotList .spot.selected").forEach((el) => {
+    el.classList.remove("selected");
+    el.removeAttribute("aria-current");
+  });
+  if (!s.custom) {
+    const li = $(`#spotList [data-i="${s.i}"]`);
+    li?.classList.add("selected");
+    li?.setAttribute("aria-current", "true");
+  }
   if (fly && map) {
     const b = map.getBounds();
     if (!b.contains([s.lng, s.lat]) || map.getZoom() < 7) {
@@ -1045,10 +1137,18 @@ function renderDetailHeader() {
   $("#dRoute").href = L.gmapsPlace(s); // スポットそのもの（ルートではなく）を開く
 }
 
+// 選んだタブだけ Tab キーで止まり、ほかのタブへは左右の矢印キーで移る（WAI-ARIA のタブの決まり）
+function markTabs(t) {
+  $$("#tabs [role=tab]").forEach((b) => {
+    const on = b.dataset.tab === t;
+    b.setAttribute("aria-selected", String(on));
+    b.tabIndex = on ? 0 : -1;
+  });
+}
 function setTab(t) {
   state.tab = t;
   if (!FS_TABS[t]) setFullscreen(false);
-  $$("#tabs [role=tab]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === t)));
+  markTabs(t);
   $$(".tab-body .tab").forEach((el) => (el.hidden = el.dataset.tab !== t));
   // スマホでタブの列からはみ出しているときは、選んだタブが見えるように横にずらす
   $(`#tabs [data-tab="${t}"]`)?.scrollIntoView({ block: "nearest", inline: "nearest" });
@@ -1261,7 +1361,7 @@ function heatmapHtml(d, info) {
   const head = `<tr><th class="rl">${mdw(info.noon)}の夜</th>${T.map((t, k) => `<th${colCls(k)}>${hours[k]}</th>`).join("")}</tr>`;
   const sky = `<tr class="r-sky"><th class="rl">空</th>${T.map((t, k) => {
     const st = skyState(sunAlt(t, s.lat, s.lng));
-    return `<td class="sky-${st}${hours[k] === 0 ? " midnight" : ""}" title="${SKY_LABEL[st]}"></td>`;
+    return `<td class="sky-${st}${hours[k] === 0 ? " midnight" : ""}" title="${SKY_LABEL[st]}"><span class="sr-only">${SKY_LABEL[st]}</span></td>`;
   }).join("")}</tr>`;
   const frac = info.moon.fraction;
   const moon = `<tr class="r-moon"><th class="rl">月 <small>${Math.round(frac * 100)}%</small></th>${T.map((t, k) => {
@@ -1276,7 +1376,7 @@ function heatmapHtml(d, info) {
     const mid = hours[k] === 0 ? " midnight" : "";
     if (v == null) return `<td class="na${mid}">·</td>`;
     const r = Math.round(v);
-    return `<td class="c${mid}" style="--c:${cloudColor(r)};--t:${r > 55 ? "#0b1020" : "#dfe6ff"}">${r}</td>`;
+    return `<td class="c${mid}" style="--c:${cloudColor(r)};--t:${inkOn(cloudRgb(r))}">${r}</td>`;
   };
   const rowsHtml = [];
   for (const m of MODELS) {
@@ -1342,7 +1442,7 @@ function restoreFromHash() {
   const t = p.get("t") || "summary";
   if ($(`#tabs [data-tab="${t}"]`)) {
     state.tab = t;
-    $$("#tabs [role=tab]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === t)));
+    markTabs(t);
     $$(".tab-body .tab").forEach((el) => (el.hidden = el.dataset.tab !== t));
   }
   const pos = p.get("p");

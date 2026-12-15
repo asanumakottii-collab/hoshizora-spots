@@ -36,8 +36,8 @@
   </button>
   <button type="button" class="moon-badge" id="moonBadge" title="選択した夜の月（タップで月齢・月の出・月の入）" aria-haspopup="true" aria-expanded="false" aria-controls="moonPop"></button>
   <div class="top-actions">
-    <button class="icon-btn" id="redBtn" title="赤色ナイトモード（暗順応を保つ）" aria-pressed="false">
-      <svg viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+    <button type="button" class="icon-btn" id="redBtn" title="赤色ナイトモード（暗順応を保つ）" aria-label="赤色ナイトモード" aria-pressed="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
     </button>
   </div>
 </header>
@@ -48,7 +48,7 @@
   <section class="pane list-pane" id="listPane" aria-label="スポット一覧">
     <div class="list-tools">
       <div class="row">
-        <input type="search" id="q" placeholder="スポット名・地域で絞り込み" autocomplete="off">
+        <input type="search" id="q" placeholder="スポット名・地域で絞り込み" aria-label="スポットを名前・地域で絞り込む" autocomplete="off">
         <button class="chip-btn accent" id="addSpotBtn" title="スポットを1か所ずつ追加">＋ 追加</button>
       </div>
       <div class="list-meta">
@@ -124,12 +124,12 @@
           <div class="d-sub" id="dSub"></div>
         </div>
       </div>
-      <div class="tabs" role="tablist" id="tabs">
-        <button role="tab" data-tab="summary" aria-selected="true">予報まとめ</button>
-        <button role="tab" data-tab="scene">現地の様子</button>
-        <button role="tab" data-tab="scw">SCW</button>
-        <button role="tab" data-tab="windy">Windy</button>
-        <button role="tab" data-tab="seeing">meteoblue</button>
+      <div class="tabs" role="tablist" id="tabs" aria-label="スポットの情報">
+        <button type="button" role="tab" id="tab-summary" data-tab="summary" aria-controls="tabSummary" aria-selected="true">予報まとめ</button>
+        <button type="button" role="tab" id="tab-scene" data-tab="scene" aria-controls="panel-scene" aria-selected="false" tabindex="-1">現地の様子</button>
+        <button type="button" role="tab" id="tab-scw" data-tab="scw" aria-controls="panel-scw" aria-selected="false" tabindex="-1">SCW</button>
+        <button type="button" role="tab" id="tab-windy" data-tab="windy" aria-controls="panel-windy" aria-selected="false" tabindex="-1">Windy</button>
+        <button type="button" role="tab" id="tab-seeing" data-tab="seeing" aria-controls="panel-seeing" aria-selected="false" tabindex="-1">meteoblue</button>
       </div>
       <!-- 全画面表示中だけ出る上端のバー（現地の様子・SCW・Windy） -->
       <div class="fs-bar" id="fsBar">
@@ -137,8 +137,8 @@
         <button type="button" class="chip-btn" id="fsClose">✕ 閉じる</button>
       </div>
       <div class="tab-body">
-        <div class="tab" data-tab="summary" id="tabSummary"></div>
-        <div class="tab" data-tab="scene" hidden>
+        <div class="tab" data-tab="summary" id="tabSummary" role="tabpanel" aria-labelledby="tab-summary" tabindex="0"></div>
+        <div class="tab" data-tab="scene" id="panel-scene" role="tabpanel" aria-labelledby="tab-scene" hidden>
           <div class="frames-split">
             <iframe id="svFrame" title="ストリートビュー" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
             <div class="sv-map-wrap">
@@ -150,13 +150,13 @@
             </div>
           </div>
         </div>
-        <div class="tab" data-tab="scw" hidden>
+        <div class="tab" data-tab="scw" id="panel-scw" role="tabpanel" aria-labelledby="tab-scw" hidden>
           <iframe id="scwFrame" class="frame-fill" title="SCW" loading="lazy"></iframe>
         </div>
-        <div class="tab" data-tab="windy" hidden>
+        <div class="tab" data-tab="windy" id="panel-windy" role="tabpanel" aria-labelledby="tab-windy" hidden>
           <iframe id="windyFrame" class="frame-fill" title="Windy" loading="lazy"></iframe>
         </div>
-        <div class="tab" data-tab="seeing" hidden>
+        <div class="tab" data-tab="seeing" id="panel-seeing" role="tabpanel" aria-labelledby="tab-seeing" hidden>
           <iframe id="mbFrame" class="frame-fill" title="meteoblue Astronomy Seeing" loading="lazy"></iframe>
           <p class="mb-note" id="mbNote" hidden>meteoblue を読み込んでいます…</p>
         </div>

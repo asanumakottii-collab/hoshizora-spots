@@ -28,7 +28,8 @@ const SECTIONS = [
         <li><b>詳細</b>…「予報まとめ」「現地の様子（ストリートビュー）」「SCW」「Windy」「meteoblue」のタブで、選んだスポットの情報を切り替えて見ます。見出しの「全画面」で画面いっぱいに広げられます（<kbd>Esc</kbd> キーか「✕ 閉じる」で戻る）。</li>
         <li><b>月のボタン</b>（右上）…赤色ナイトモード。画面を赤くして、目の暗順応を保ちます。</li>
       </ul>
-      <p class="h-note">PC では地図の左右の端の矢印（またはキーボードの <kbd>[</kbd> <kbd>]</kbd>）で一覧・詳細を隠せます。境目をドラッグして幅を変えられます（ダブルクリックで元の幅）。</p>`,
+      <p class="h-note">PC では地図の左右の端の矢印（またはキーボードの <kbd>[</kbd> <kbd>]</kbd>）で一覧・詳細を隠せます。境目をドラッグして幅を変えられます（ダブルクリックで元の幅）。</p>
+      <p class="h-note"><label class="switch"><input type="checkbox" id="hPaneKeys" checked><span><kbd>[</kbd> <kbd>]</kbd> キーで一覧・詳細を開閉する</span></label>（読み上げソフトや音声入力のキー操作とぶつかるときは外してください）</p>`,
   },
   {
     id: "rank",
