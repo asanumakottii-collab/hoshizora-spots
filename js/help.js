@@ -247,8 +247,10 @@ const SECTIONS = [
         <li>積雪の実況: ${a("https://www.jma.go.jp/bosai/snow/", "気象庁「今後の雪」")}（出典: 気象庁ホームページ）</li>` : ""}
         <li>車の経路: ${a("https://project-osrm.org/", "OSRM")} / © ${a("https://www.openstreetmap.org/copyright", "OpenStreetMap contributors")}</li>
         <li>背景地図・地名検索: ${a("https://maps.gsi.go.jp/development/ichiran.html", "国土地理院（地理院タイル・地名検索・逆ジオコーダ）")} / OpenStreetMap（${a("https://photon.komoot.io/", "Photon")}）</li>
-        <li>同梱ライブラリ: ${a("https://maplibre.org/", "MapLibre GL JS")} / ${a("https://github.com/geomatico/maplibre-cog-protocol", "maplibre-cog-protocol")} / ${a("https://geotiffjs.github.io/", "geotiff.js")} / ${a("https://github.com/mourner/suncalc", "SunCalc")}</li>
+        <li>同梱ライブラリ: ${a("https://maplibre.org/", "MapLibre GL JS")}（BSD-3-Clause） / ${a("https://github.com/geomatico/maplibre-cog-protocol", "maplibre-cog-protocol")}（MIT） / ${a("https://geotiffjs.github.io/", "geotiff.js")}（MIT） / ${a("https://github.com/mourner/suncalc", "SunCalc")}（BSD-2-Clause）。主な依存も含めた一覧とライセンス本文は ${a("https://github.com/asanumakottii-collab/hoshizora-spots/blob/main/THIRD_PARTY_NOTICES.md", "THIRD_PARTY_NOTICES.md")}</li>
         <li>埋め込み: ${a("https://supercweather.com/", "SCW")} / ${a("https://www.windy.com/", "Windy")} / ${a("https://www.meteoblue.com/", "meteoblue")} / Google ストリートビュー</li>
+${SHARE && !LOCAL_APP ? `
+        <li>このサイトのプログラム: © 2026 東京大学地文研究会天文部、${a("https://github.com/asanumakottii-collab/hoshizora-spots/blob/main/LICENSE", "MIT License")}</li>` : ""}
       </ul>`,
   },
 ];

@@ -77,7 +77,15 @@
 4. GitHub リポジトリの `data/club_spots.json` をそのファイルで置き換える（GitHub の Web 画面から `data` フォルダを開き **Add file → Upload files** でドラッグ＆ドロップして Commit するだけでも更新できます）。
 5. 1〜2分で反映され、部員が「取り込み・書き出し」→「天文部共有リスト」→「取り込む」を押すと、新しく増えた場所だけが追加されます。
 
-## データの出典・ライセンス
+## ライセンス
+
+- このサイトのプログラムと文書（東京大学地文研究会天文部が書いたもの）は **[MIT License](LICENSE)** です。著作権表示を残せば、誰でも自由に使い・改変し・配れます。
+- `vendor/` の同梱ライブラリ（MapLibre GL JS・maplibre-cog-protocol・geotiff.js・SunCalc）と、`data/lightpollution/` の光害データは、それぞれの作者のライセンスに従います。一覧と本文は **[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)** にあります。
+- 光害データは **CC BY-NC 4.0（出典の表示・非営利）** です。このリポジトリをまるごと使うときは、光害データの部分は非営利に限られます（有料化や広告の掲載はできません）。
+- 雲量予報に使っている Open-Meteo の無料 API も **非営利の利用に限られます**（[利用条件](https://open-meteo.com/en/terms)）。
+- 別の GitHub アカウントへ引き継いだときは、`js/help.js` の「出典」にある LICENSE・THIRD_PARTY_NOTICES.md へのリンク（`github.com/asanumakottii-collab/hoshizora-spots`）も新しいリポジトリの URL に書き換えてください。
+
+## データの出典
 
 - 光害: REI-NSB Japan Dataset 2024（Sano & Iwabuchi, CC BY-NC 4.0）。データ: https://doi.org/10.5281/zenodo.22795811 ／ 論文: Sano & Iwabuchi (2026), Advances in Atmospheric Sciences, https://doi.org/10.1007/s00376-026-6135-0
   `data/lightpollution/2024_cog_3857.tif` は Zenodo の元データ（2024.tif の全天の明るさ）に自然光 0.171168 mcd/m² を足して NSB に直し、Web メルカトルの COG に加工したもの。**非営利・出典表示** の条件で使ってください。
@@ -94,6 +102,8 @@
 ## ファイル構成
 
 ```
+LICENSE                    このサイトのライセンス（MIT）
+THIRD_PARTY_NOTICES.md     同梱ライブラリ・光害データのライセンスと出典
 .nojekyll                  GitHub Pages で Jekyll を無効化
 robots.txt                 検索エンジンからのクロールを拒否
 index.html, css/, js/      サイト本体
