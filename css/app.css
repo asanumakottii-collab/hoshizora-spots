@@ -56,24 +56,59 @@ small { font-size: 0.8em; color: var(--muted); font-weight: 400; }
 }
 .brand { display: flex; align-items: center; gap: 8px; font-weight: 700; letter-spacing: 0.04em; white-space: nowrap; }
 .brand svg { width: 22px; height: 22px; fill: var(--accent); filter: drop-shadow(0 0 6px rgba(255, 207, 107, 0.45)); }
-.nights { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; min-width: 0; padding: 4px; margin: -4px; } /* padding はフォーカスの枠が切れないように */
-.nights::-webkit-scrollbar { display: none; }
-.nights button {
+/* 観測する夜：「‹ 今夜 12/17(木) ›」。日付を押すと7夜の一覧が開く */
+.night-pick { position: relative; display: flex; align-items: center; gap: 2px; min-width: 0; }
+.np-arrow, .np-cur {
   border: 1px solid var(--line);
   background: var(--panel);
+  color: var(--muted);
+  cursor: pointer;
+  min-height: 32px;
+}
+.np-arrow { width: 30px; padding: 0; display: grid; place-items: center; border-radius: 8px; }
+.np-arrow svg { width: 18px; height: 18px; fill: currentColor; }
+.np-arrow:hover:not(:disabled), .np-cur:hover { border-color: var(--line-2); color: var(--text); }
+.np-arrow:disabled { opacity: 0.3; cursor: default; }
+.np-cur {
+  display: flex; align-items: center; gap: 6px;
+  padding: 0 12px;
   border-radius: 8px;
-  padding: 4px 10px;
+  white-space: nowrap;
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+  touch-action: pan-y; /* 横スワイプで前後の夜へ */
+}
+.np-cur b { color: var(--text); font-weight: 700; }
+.np-cur span { color: var(--text); }
+.np-cur::after { content: ""; width: 0; height: 0; border: 4px solid transparent; border-top-color: currentColor; margin: 4px 0 0 2px; }
+.np-cur[aria-expanded="true"] { border-color: var(--accent); }
+.nights {
+  position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(-50%);
+  z-index: 50;
+  display: grid; gap: 2px;
+  min-width: 170px;
+  padding: 6px;
+  background: var(--panel);
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+}
+.nights button {
+  display: flex; align-items: center; gap: 8px;
+  min-height: 34px;
+  padding: 0 10px;
+  border: 0; border-radius: 6px;
+  background: none;
+  color: var(--text);
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
   white-space: nowrap;
   cursor: pointer;
-  display: flex;
-  gap: 6px;
-  align-items: baseline;
-  font-size: 13px;
-  color: var(--muted);
 }
-.nights button b { color: var(--text); font-weight: 600; }
-.nights button:hover { border-color: var(--line-2); color: var(--text); }
-.nights button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.nights button b { width: 2.4em; color: var(--muted); font-weight: 600; }
+.nights button:hover { background: var(--panel-2); }
+.nights button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
 .nights button[aria-pressed="true"] b { color: var(--accent-ink); }
 .nights button[aria-pressed="true"]:focus-visible { outline-color: var(--text); }
 .mp-tbl { width: 100%; border-collapse: collapse; }
@@ -608,7 +643,6 @@ html.mb-native-on .toast.show { transform: translate(-50%, 0); }
   body { grid-template-rows: auto 1fr auto; }
   .topbar { flex-wrap: wrap; gap: 6px 8px; padding: 8px 12px; }
   .brand span { font-size: 14px; }
-  .nights { order: 3; width: calc(100% + 8px); } /* 左右の margin: -4px の分 */
   .icon-btn { width: 30px; height: 30px; }
   .map-panel { width: 176px; padding: 8px; gap: 6px; left: 10px; }
   .map-panel-open { left: 10px; }
@@ -870,9 +904,10 @@ body.io-busy .io button { pointer-events: none; opacity: 0.6; }
   .h-tbl th, .h-tbl td:first-child { white-space: normal; }
   .h-tbl th, .h-tbl td { padding: 4px 5px; }
 }
-/* 幅の狭いスマホでは、ロゴ・説明・月・ナイトモードを1行に収めるため「説明」を ? だけにする */
+/* 幅の狭いスマホでは、ロゴ・夜・説明・ナイトモードを1行に収めるため、ロゴは星だけ・「説明」は ? だけにする */
 @media (max-width: 480px) {
-  .topbar { column-gap: 6px; }
+  .topbar { column-gap: 6px; flex-wrap: nowrap; }
+  .brand span { display: none; }
   .help-btn { width: 30px; padding: 0; justify-content: center; font-size: 0; }
   .help-btn svg { width: 17px; height: 17px; }
 }
@@ -894,10 +929,9 @@ body.io-busy .io button { pointer-events: none; opacity: 0.6; }
 .io input:focus, .io textarea:focus { border-color: var(--accent); }
 
 /* ---------- ボタンの高さを2種類にそろえる（標準 32px・小 28px） ---------- */
-.nights button, .help-btn,
+.help-btn,
 .chip-btn, .primary-btn, .danger-btn { min-height: 32px; }
 .chip-btn, .primary-btn, .danger-btn { display: inline-flex; align-items: center; justify-content: center; }
-.nights button { align-items: center; }
 .help-btn { height: 32px; }
 .icon-btn { width: 32px; height: 32px; }
 .chip-btn.small, .primary-btn.small, .d-actions .chip-btn, .route-btn { min-height: 28px; }
@@ -909,7 +943,9 @@ body.io-busy .io button { pointer-events: none; opacity: 0.6; }
   .icon-btn, .help-btn { width: 44px; height: 44px; min-height: 44px; }
   .help-btn { padding: 0; justify-content: center; font-size: 0; } /* 幅が足りないので ? のアイコンだけ */
   .help-btn svg { width: 18px; height: 18px; }
-  .nights button { min-height: 40px; }
+  .np-arrow { width: 40px; min-height: 44px; }
+  .np-cur { min-height: 44px; }
+  .nights button { min-height: 44px; }
   .chip-btn, .primary-btn, .danger-btn { min-height: 40px; }
   .chip-btn.small, .d-actions .chip-btn, .route-btn { min-height: 36px; }
   .mp-close { width: 40px; height: 40px; top: 2px; right: 2px; }

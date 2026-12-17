@@ -30,7 +30,16 @@
     <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 4l2.8 8.2L27 15l-8.2 2.8L16 26l-2.8-8.2L5 15l8.2-2.8z"/></svg>
     <span>星空スポット探索</span>
   </div>
-  <nav class="nights" id="nights" aria-label="観測する夜"></nav>
+  <nav class="night-pick" id="nightPick" aria-label="観測する夜">
+    <button type="button" class="np-arrow" id="nightPrev" aria-label="前の夜">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.4 7.4 14 6l-6 6 6 6 1.4-1.4L10.8 12z"/></svg>
+    </button>
+    <button type="button" class="np-cur" id="nightCur" aria-haspopup="true" aria-expanded="false" aria-controls="nights" title="観測する夜を選ぶ（左右にスワイプでも前後の夜へ）"></button>
+    <button type="button" class="np-arrow" id="nightNext" aria-label="次の夜">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.6 16.6 10 18l6-6-6-6-1.4 1.4 4.6 4.6z"/></svg>
+    </button>
+    <div class="nights" id="nights" hidden></div>
+  </nav>
   <button type="button" class="help-btn" id="helpBtn" title="データと表示の見方（光害・4モデル・SCW・路面・所要時間など）">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 17h-2v-2h2zm2.07-7.75-.9.92A3.4 3.4 0 0 0 13 15h-2v-.5a4 4 0 0 1 1.17-2.83l1.24-1.26A1.96 1.96 0 0 0 14 9a2 2 0 0 0-4 0H8a4 4 0 0 1 8 0c0 .88-.36 1.68-.93 2.25z"/></svg>説明
   </button>

@@ -361,13 +361,7 @@ function bindUI() {
     const li = e.target.closest("[data-i]");
     if (li) select(state.spots[+li.dataset.i], { fly: true });
   });
-  $("#nights").addEventListener("click", (e) => {
-    const b = e.target.closest("[data-n]");
-    if (!b) return;
-    state.night = +b.dataset.n;
-    renderNights();
-    onNightChange();
-  });
+  bindNightPick();
 
   const lpT = $("#lpToggle"), lpO = $("#lpOpacity"), lpS = $("#lpSource"), bm = $("#basemap");
   lpT.checked = settings.lpVisible;
@@ -474,14 +468,88 @@ function listStatus(msg) {
   el.textContent = msg || "";
 }
 
-// ---------- 夜の選択 ----------
+// ---------- 夜の選択（「‹ 今夜 12/17(木) ›」。日付を押すと7夜の一覧、左右スワイプでも前後へ） ----------
+const nightTag = (i) => (i === 0 ? "今夜" : i === 1 ? "明日" : "");
 function renderNights() {
+  const i0 = state.night;
+  const tag = nightTag(i0);
+  $("#nightCur").innerHTML = `${tag ? `<b>${tag}</b>` : ""}<span>${mdw(state.nights[i0])}</span>`;
+  $("#nightCur").setAttribute("aria-label", `観測する夜：${tag ? tag + " " : ""}${mdw(state.nights[i0])}（押すと一覧）`);
+  $("#nightPrev").disabled = i0 <= 0;
+  $("#nightNext").disabled = i0 >= state.nights.length - 1;
   $("#nights").innerHTML = state.nights
-    .map((n, i) => {
-      const tag = i === 0 ? "今夜" : i === 1 ? "明日" : "";
-      return `<button data-n="${i}" aria-pressed="${i === state.night}">${tag ? `<b>${tag}</b>` : ""}<span>${mdw(n)}</span></button>`;
-    })
+    .map((n, i) => `<button type="button" data-n="${i}" aria-pressed="${i === i0}"><b>${nightTag(i)}</b><span>${mdw(n)}</span></button>`)
     .join("");
+}
+function setNight(n) {
+  n = Math.max(0, Math.min(state.nights.length - 1, n));
+  if (n === state.night) return;
+  state.night = n;
+  renderNights();
+  onNightChange();
+}
+function openNightList(open, focusCur) {
+  const list = $("#nights"), cur = $("#nightCur");
+  list.hidden = !open;
+  cur.setAttribute("aria-expanded", String(open));
+  if (open) list.querySelector('[aria-pressed="true"]')?.focus();
+  else if (focusCur) cur.focus();
+}
+function bindNightPick() {
+  const pick = $("#nightPick"), cur = $("#nightCur"), list = $("#nights");
+  $("#nightPrev").addEventListener("click", () => setNight(state.night - 1));
+  $("#nightNext").addEventListener("click", () => setNight(state.night + 1));
+  cur.addEventListener("click", () => {
+    if (swiped) return; // スワイプのあとの click では開かない
+    openNightList(list.hidden);
+  });
+  list.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-n]");
+    if (!b) return;
+    openNightList(false, true);
+    setNight(+b.dataset.n);
+  });
+  pick.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !list.hidden) {
+      e.preventDefault();
+      e.stopPropagation();
+      openNightList(false, true);
+    } else if (!list.hidden && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+      e.preventDefault();
+      const bs = [...list.querySelectorAll("button")];
+      const i = bs.indexOf(document.activeElement);
+      bs[(i + (e.key === "ArrowDown" ? 1 : -1) + bs.length) % bs.length]?.focus();
+    } else if (list.hidden && e.target === cur && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
+      e.preventDefault();
+      setNight(state.night + (e.key === "ArrowRight" ? 1 : -1));
+    }
+  });
+  // 一覧の外を押す・フォーカスが外へ出たら閉じる
+  document.addEventListener("pointerdown", (e) => {
+    if (!list.hidden && !pick.contains(e.target)) openNightList(false);
+  });
+  pick.addEventListener("focusout", (e) => {
+    if (!list.hidden && e.relatedTarget && !pick.contains(e.relatedTarget)) openNightList(false);
+  });
+  // 日付を左右にスワイプ：左へ払うと次の夜、右へ払うと前の夜
+  let sx = null, sy = 0, swiped = false;
+  cur.addEventListener("pointerdown", (e) => {
+    sx = e.clientX;
+    sy = e.clientY;
+    swiped = false;
+  });
+  cur.addEventListener("pointerup", (e) => {
+    if (sx == null) return;
+    const dx = e.clientX - sx, dy = e.clientY - sy;
+    sx = null;
+    if (Math.abs(dx) >= 30 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+      swiped = true;
+      openNightList(false);
+      setNight(state.night + (dx < 0 ? 1 : -1));
+      setTimeout(() => (swiped = false), 0);
+    }
+  });
+  cur.addEventListener("pointercancel", () => (sx = null));
 }
 
 // 暗い時間のカードの月の詳細を開いているか（夜やスポットを替えても開いたまま）
