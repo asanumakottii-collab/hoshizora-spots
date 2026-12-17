@@ -58,6 +58,11 @@ small { font-size: 0.8em; color: var(--muted); font-weight: 400; }
 .brand svg { width: 22px; height: 22px; fill: var(--accent); filter: drop-shadow(0 0 6px rgba(255, 207, 107, 0.45)); }
 /* 観測する夜：「‹ 今夜 12/17(木) ›」。日付を押すと7夜の一覧が開く */
 .night-pick { position: relative; display: flex; align-items: center; gap: 2px; min-width: 0; }
+/* PC幅では上部の真ん中に置く（ロゴと右のボタンの幅に左右されないよう、バーの中央に固定） */
+@media (min-width: 900px) {
+  .topbar { position: relative; }
+  .night-pick { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 50; } /* transform で重なりの層が分かれるので、一覧が地図の上に出るように */
+}
 .np-arrow, .np-cur {
   border: 1px solid var(--line);
   background: var(--panel);
