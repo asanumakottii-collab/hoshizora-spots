@@ -886,6 +886,8 @@ body.io-busy .io button { pointer-events: none; opacity: 0.6; }
 .help-body b { color: #fff; font-weight: 600; }
 .help-body kbd { font: 12px/1 ui-monospace, monospace; border: 1px solid var(--line-2); border-radius: 4px; padding: 1px 5px; background: var(--panel-2); }
 .help-body .h-note { font-size: 12.5px; color: var(--muted); }
+.help-body code { font: 12px/1.5 ui-monospace, Menlo, monospace; background: var(--panel-2); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; word-break: break-all; }
+.help-body .h-code { margin: 6px 0; padding: 8px 10px; overflow-x: auto; font: 12px/1.6 ui-monospace, Menlo, monospace; background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; }
 .h-tbl { border-collapse: collapse; width: 100%; margin: 8px 0; font-size: 12.5px; line-height: 1.5; }
 .h-tbl th, .h-tbl td { border: 1px solid var(--line); padding: 5px 8px; text-align: left; vertical-align: top; }
 .h-tbl th { background: var(--panel-2); color: var(--muted); font-weight: 600; white-space: nowrap; }

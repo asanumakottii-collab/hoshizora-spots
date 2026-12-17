@@ -14,7 +14,7 @@ const HOUR = 3600e3;
 const a = (href, text) => `<a href="${href}" target="_blank" rel="noopener">${text}</a>`;
 const lv = (i) => `<span class="h-lv ${ROAD_LEVELS[i].cls}">${ROAD_LEVELS[i].label}</span>`;
 
-// ---------- 各項目 ----------
+// ---------- 各項目（when: false の項目は出さない） ----------
 const SECTIONS = [
   {
     id: "overview",
@@ -218,6 +218,39 @@ const SECTIONS = [
       </ul>`,
   },
   {
+    id: "textimport",
+    title: "テキストでまとめて登録",
+    when: SHARE,
+    body: () => `
+      <p>「取り込み・書き出し」→「ファイル・貼り付けから取り込む」の欄に<b>1行に1か所</b>ずつ書いて「貼り付けた内容を取り込む」を押すと、まとめて登録できます。メモ帳などで作ったテキスト（.txt）や CSV（.csv）は「ファイルを選ぶ」からも読めます。</p>
+      <h4>1行の書き方</h4>
+      <table class="h-tbl">
+        <tr><th>書き方</th><th>例</th></tr>
+        <tr><td>名前, 緯度, 経度</td><td><code>野辺山高原, 35.9493, 138.4725</code></td></tr>
+        <tr><td>緯度, 経度, 名前</td><td><code>35.9493, 138.4725, 野辺山高原</code></td></tr>
+        <tr><td>座標だけ</td><td><code>35.9493, 138.4725</code>（名前は座標になります。あとで「編集」で直せます）</td></tr>
+        <tr><td>度分秒</td><td><code>35°56'57.5"N 138°28'21.0"E 野辺山高原</code></td></tr>
+        <tr><td>GoogleマップのURL</td><td><code>野辺山高原 https://www.google.com/maps/place/…/@35.9493,138.4725,15z/…</code>（PC で場所を開いたときのアドレス欄の URL。名前を書かなければ URL の中の場所名を使います）</td></tr>
+        <tr><td>短い共有リンク</td><td><code>野辺山高原 https://maps.app.goo.gl/…</code>（スマホの「共有」でコピーしたリンク）${HAS_API ? "" : "<br>※ このサイトでは読み取れません。長い URL か座標で書いてください"}</td></tr>
+      </table>
+      <h4>決まりごと</h4>
+      <ul>
+        <li><b>区切り</b>は、カンマ（, ，）・読点（、）・タブのどれでもかまいません。表計算ソフトの「名前｜緯度｜経度」の3列をコピーして貼り付けても読めます。</li>
+        <li><b>座標</b>は「緯度, 経度」の順に並べ、小数点つきで書きます（Googleマップで場所を長押し・右クリックすると出る <code>35.9493, 138.4725</code> の形）。<code>35, 138</code> のような整数だけの座標は読めません。</li>
+        <li><b>名前</b>は、座標や URL 以外の文字です。座標の前でも後ろでもかまいません。「1.5合目」のように数字を含む名前も使えます。</li>
+        <li><b>メモ</b>はテキストの行には付けられません（座標や URL 以外の文字はすべて名前になります）。メモも一緒に入れたいときは、下の JSON の形で書いてください。</li>
+        <li>空の行は飛ばします。見出しの行（<code>名前,緯度,経度</code>）のように場所が読めない行も飛ばし、取り込んだあと「読み取れなかった行」に一覧で出ます。</li>
+        <li>登録済みの場所や、同じテキストの中の場所から 30 m 以内のものは、重複として飛ばします。取り込んだ直後なら「この取り込みを取り消す」で元に戻せます。</li>
+        <li>ファイルは <b>UTF-8</b> で保存してください。Excel の CSV は「CSV UTF-8（コンマ区切り）」で保存しないと、名前が文字化けします。</li>
+      </ul>
+      <h4>メモも付けるとき（JSON）</h4>
+      <p>次の形で書くと、名前・座標と一緒にメモも入ります（<code>name</code> が名前、<code>lat</code> が緯度、<code>lng</code> が経度、<code>note</code> がメモ。<code>note</code> は省けます）。複数のときは <code>{ }</code> をカンマで区切って並べます。</p>
+      <pre class="h-code">[
+  { "name": "野辺山高原", "lat": 35.9493, "lng": 138.4725, "note": "トイレあり・南が開けている" }
+]</pre>
+      <p class="h-note">このほか、このサイトで書き出した JSON・Googleマイマップの KML / KMZ・GeoJSON も、そのまま「ファイルを選ぶ」で読めます。</p>`,
+  },
+  {
     id: "data",
     title: "データの更新と送られる情報",
     body: () => `
@@ -251,7 +284,7 @@ ${SHARE && !LOCAL_APP ? `
         <li>このサイトのプログラム: © 2026 東京大学地文研究会天文部、${a("https://github.com/asanumakottii-collab/hoshizora-spots/blob/main/LICENSE", "MIT License")}</li>` : ""}
       </ul>`,
   },
-];
+].filter((s) => s.when !== false);
 
 // ---------- ダイアログ ----------
 let dlg = null;
