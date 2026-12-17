@@ -964,6 +964,16 @@ body.io-busy .io button { pointer-events: none; opacity: 0.6; }
 @media (min-width: 900px) and (pointer: coarse) {
   .help-btn { width: auto; padding: 0 12px; font-size: 12.5px; }
 }
+/* スマホの上の段は低く（約45px）：ボタンの見た目は 36px にし、押せる範囲は ::before で上下に 4px ずつ広げて 44px のまま（横はとなりと重ならない分だけ） */
+@media (max-width: 899px) and (pointer: coarse) {
+  .topbar { padding-top: 4px; padding-bottom: 4px; }
+  .topbar .icon-btn, .topbar .help-btn { width: 36px; height: 36px; min-height: 36px; }
+  .np-arrow, .np-cur { min-height: 36px; }
+  .topbar .icon-btn, .topbar .help-btn, .np-arrow, .np-cur { position: relative; }
+  /* ::before は枠線（1px）の内側から測るので、枠の外へ上下 4px 広げるには 5px。横はとなりとの間の半分まで */
+  .topbar .icon-btn::before, .topbar .help-btn::before { content: ""; position: absolute; inset: -5px -4px; } /* 間 6px → 3px ずつ */
+  .np-arrow::before, .np-cur::before { content: ""; position: absolute; inset: -5px -2px; } /* ‹ 日付 › の間 2px → 1px ずつ */
+}
 
 /* ---------- 高さが低い画面（200% に拡大したときなど） ---------- */
 /* スポット名の行も一緒にスクロールして、タブの中身に高さを回す */
