@@ -266,12 +266,6 @@ function bindUI() {
     setSetting("paneKeys", e.target.checked);
     applyPanes(); // 開閉ボタンの説明（title）からキーの案内を外す・戻す
   });
-  $("#moonBadge").addEventListener("click", () => toggleMoonPop());
-  document.addEventListener("pointerdown", (e) => {
-    if (!$("#moonPop").hidden && !e.target.closest("#moonPop, #moonBadge")) toggleMoonPop(false);
-  });
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("#moonPop").hidden) toggleMoonPop(false); });
-  window.addEventListener("resize", () => { if (!$("#moonPop").hidden) toggleMoonPop(false); });
   $("#addSpotBtn").addEventListener("click", () => openAdd());
   $("#ioBtn").addEventListener("click", () => openImportDialog());
   // 一覧が空のときの案内のボタン
@@ -314,16 +308,17 @@ function bindUI() {
     select(state.spots[+li.dataset.i], { fly: true });
   });
   $("#tabSummary").addEventListener("click", (e) => {
-    const card = e.target.closest("#sumRoad.road");
+    const card = e.target.closest("#sumRoad.road, #sumDark");
     if (!card) return;
-    const det = card.querySelector(".road-detail");
+    const det = card.querySelector(".road-detail, .moon-detail");
     if (!det) return;
     det.hidden = !det.hidden;
     card.setAttribute("aria-expanded", String(!det.hidden));
+    if (card.id === "sumDark") darkOpen = !det.hidden;
   });
   $("#tabSummary").addEventListener("keydown", (e) => {
     if (e.key !== "Enter" && e.key !== " ") return;
-    const card = e.target.closest("#sumRoad.road");
+    const card = e.target.closest("#sumRoad.road, #sumDark");
     if (!card) return;
     e.preventDefault();
     card.click();
@@ -487,27 +482,16 @@ function renderNights() {
       return `<button data-n="${i}" aria-pressed="${i === state.night}">${tag ? `<b>${tag}</b>` : ""}<span>${mdw(n)}</span></button>`;
     })
     .join("");
-  renderMoonBadge();
 }
 
-function renderMoonBadge() {
-  const p = state.sel || { lat: 36.2, lng: 138.2 };
-  const info = nightInfo(state.nights[state.night], p.lat, p.lng);
-  const m = info.moon;
-  const ev = [];
-  if (m.rise) ev.push(`月の出 ${hm(m.rise)}`);
-  if (m.set) ev.push(`月の入 ${hm(m.set)}`);
-  $("#moonBadge").innerHTML = `${moonSvg(m.phase, 20)}<span><b>${moonPhaseName(m.phase)}</b><span class="mb-age">月齢${m.age.toFixed(1)}</span></span><span class="muted">${ev.join("　") || (m.upAtDusk ? "一晩中出ている" : "一晩中沈んでいる")}</span>`;
-  if (!$("#moonPop").hidden) renderMoonPop();
-}
+// 暗い時間のカードの月の詳細を開いているか（夜やスポットを替えても開いたまま）
+let darkOpen = false;
 
-// 月の表示をタップ／クリックしたときの詳細（月齢・輝面比・月の出・月の入・南中・月のない暗い時間）
-function renderMoonPop() {
-  const p = state.sel || { lat: 36.2, lng: 138.2 };
+// 暗い時間（天文薄明の外）。タップ／クリックで、その夜の月と太陽の詳細（月の形・月齢・輝面比・月の出入り・南中・日没・日の出・月のない暗夜）を開閉する
+function darkKv(s, info) {
   const noon = state.nights[state.night];
-  const info = nightInfo(noon, p.lat, p.lng);
   const m = info.moon;
-  const { events, transit } = moonEvents(noon, p.lat, p.lng);
+  const { events, transit } = moonEvents(noon, s.lat, s.lng);
   const day0 = jstParts(noon).d;
   const tm = (t) => `${jstParts(t).d !== day0 ? `<small>翌</small>` : ""}${hm(t)}`;
   const LABEL = { rise: "月の出", set: "月の入" };
@@ -518,35 +502,23 @@ function renderMoonPop() {
   if (!events.length) ordered.unshift(`<tr><th>月の出・入</th><td>${m.upAtDusk ? "なし（一日中地平線の上）" : "なし"}</td></tr>`);
   const dur = (min) => (min >= 60 ? `${Math.floor(min / 60)}時間${String(Math.round(min % 60)).padStart(2, "0")}分` : `${Math.round(min)}分`);
   const ranges = info.moonlessRanges.map((r) => `${hm(r.from)}〜${hm(r.to)}`).join("、");
-  const where = state.sel ? esc(state.sel.name || "選択した地点") : "長野県付近（スポット未選択）";
-  $("#moonPop").innerHTML = `
-    <div class="mp-head">${moonSvg(m.phase, 44)}<div><b>${moonPhaseName(m.phase)}</b><span>${mdw(noon)} の夜</span></div></div>
-    <table class="mp-tbl">
+  return `<div class="kv dark" id="sumDark" tabindex="0" role="button" aria-expanded="${darkOpen}" title="タップ（クリック）で月と太陽の詳細">
+    <span>暗い時間（天文薄明の外）</span>
+    <b>${hm(info.dusk)} 〜 ${hm(info.dawn)}</b>
+    <table class="mp-tbl moon-detail"${darkOpen ? "" : " hidden"}>
+      <tr><th>月</th><td>${moonSvg(m.phase, 15)} ${moonPhaseName(m.phase)}</td></tr>
       <tr><th>月齢</th><td>${m.age.toFixed(1)}</td></tr>
       <tr><th>輝面比</th><td>${Math.round(m.fraction * 100)}%</td></tr>
       ${ordered.join("")}
-      <tr><th>日没・日の出</th><td>${hm(info.sunset)} 〜 <small>翌</small>${hm(info.sunrise)}</td></tr>
+      <tr><th>日没</th><td>${hm(info.sunset)}</td></tr>
+      <tr><th>日の出</th><td><small>翌</small>${hm(info.sunrise)}</td></tr>
       <tr><th>月のない暗夜</th><td>${info.moonlessMinutes > 0 ? `${dur(info.moonlessMinutes)}<small class="mp-rng">${ranges}</small>` : "なし"}</td></tr>
     </table>
-    <p class="mp-note">${where}で計算（時刻は日本時間）</p>`;
-}
-
-function toggleMoonPop(open) {
-  const pop = $("#moonPop"), btn = $("#moonBadge");
-  open ??= pop.hidden;
-  if (open) {
-    renderMoonPop();
-    const r = btn.getBoundingClientRect();
-    pop.style.top = `${Math.round(r.bottom + 6)}px`;
-    pop.style.right = `${Math.max(8, Math.round(window.innerWidth - r.right))}px`;
-  }
-  pop.hidden = !open;
-  btn.setAttribute("aria-expanded", String(open));
+  </div>`;
 }
 
 function onNightChange() {
   computeNightClouds();
-  renderMoonBadge();
   renderList();
   updateMapData();
   if (state.sel) renderDetail();
@@ -985,7 +957,6 @@ function select(s, { fly } = {}) {
       map.easeTo({ center: [s.lng, s.lat], zoom: Math.max(map.getZoom(), 8), duration: 600 });
     }
   }
-  renderMoonBadge();
   renderDetail();
   writeHash();
   if (isMobile()) setView("detail");
@@ -1208,8 +1179,8 @@ function setFullscreen(on) {
 // PC などのブラウザでは、これまでどおり埋め込み用の表示（気温・湿度・全雲量・arcsec）
 function mbNativeState() {
   const s = state.sel;
-  // ダイアログ（スポットの編集など）や月の詳細を開いているときは、上に重ねている meteoblue が邪魔になるので隠す
-  if (!s || state.tab !== "seeing" || document.querySelector("dialog[open]") || !$("#moonPop").hidden) return { show: false };
+  // ダイアログ（スポットの編集など）を開いているときは、上に重ねている meteoblue が邪魔になるので隠す
+  if (!s || state.tab !== "seeing" || document.querySelector("dialog[open]")) return { show: false };
   const r = $(".tab-body").getBoundingClientRect();
   const vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
   // 画面に見えている部分だけ（スマホで一覧・地図を表示中なら大きさ0になるので隠す）
@@ -1320,7 +1291,7 @@ function astroHtml(s, info, d) {
   return `<div class="sum-grid">
     ${nsbKv(s.lp)}
     <div class="kv"><span>標高</span><b>${d?.elevation != null ? `${Math.round(d.elevation).toLocaleString()} m` : "—"}</b></div>
-    <div class="kv"><span>暗い時間（天文薄明の外）</span><b>${hm(info.dusk)} 〜 ${hm(info.dawn)}</b></div>
+    ${darkKv(s, info)}
     ${roadKv(s, info, d)}
     ${driveKv(s)}
   </div>`;
@@ -1460,7 +1431,6 @@ function restoreFromHash() {
         renderList();
         updateMapData();
       }
-      renderMoonBadge();
       renderDetail();
       if (isMobile()) setView("detail");
       return;

@@ -76,29 +76,12 @@ small { font-size: 0.8em; color: var(--muted); font-weight: 400; }
 .nights button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .nights button[aria-pressed="true"] b { color: var(--accent-ink); }
 .nights button[aria-pressed="true"]:focus-visible { outline-color: var(--text); }
-.moon-badge { display: flex; align-items: center; gap: 8px; font-size: 12.5px; white-space: nowrap; margin-left: auto; }
-.moon-badge { background: none; border: 0; padding: 2px 4px; margin-right: -4px; border-radius: 8px; cursor: pointer; text-align: left; }
-.moon-badge:hover, .moon-badge[aria-expanded="true"] { background: var(--panel-2); }
-.moon-badge b { font-weight: 600; margin-right: 4px; }
-.moon-pop {
-  position: fixed; z-index: 60;
-  width: min(300px, calc(100vw - 16px));
-  background: var(--panel); border: 1px solid var(--line-2); border-radius: 10px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
-  padding: 12px 14px 10px; font-size: 13px;
-}
-.moon-pop[hidden] { display: none; }
-.mp-head { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
-.mp-head .moon-ico { vertical-align: 0; }
-.mp-head b { display: block; font-size: 16px; }
-.mp-head span { font-size: 12px; color: var(--muted); }
 .mp-tbl { width: 100%; border-collapse: collapse; }
 .mp-tbl th, .mp-tbl td { padding: 5px 0; border-top: 1px solid var(--line); text-align: left; vertical-align: top; }
 .mp-tbl th { color: var(--muted); font-weight: 500; width: 7.5em; white-space: nowrap; }
 .mp-tbl td { font-variant-numeric: tabular-nums; }
 .mp-tbl small { color: var(--muted); font-size: 11px; margin: 0 1px; }
 .mp-tbl .mp-rng { display: block; margin: 1px 0 0; }
-.mp-note { margin: 8px 0 0; font-size: 11.5px; color: var(--dim); }
 .moon-ico { flex: none; vertical-align: -4px; }
 .moon-ico .moon-dark { fill: #222a3d; }
 .moon-ico .moon-lit { fill: #f3e6c4; }
@@ -129,7 +112,6 @@ small { font-size: 0.8em; color: var(--muted); font-weight: 400; }
 .detail-pane { border-left: 1px solid var(--line); background: var(--panel); display: flex; flex-direction: column; }
 @media (max-width: 1279px) {
   .layout { --lw: 270px; --mw: 260px; --dw: minmax(480px, 52%); }
-  .moon-badge .muted { display: none; }
 }
 
 /* 一覧・詳細パネルの表示切り替え（PC幅のみ。スマホは下のタブで切り替え） */
@@ -504,8 +486,12 @@ html.fs-on body { background: var(--panel); }
 #sumNsb { grid-column: span 2; }
 /* 隣のカードが高くなっても、見出しと値は上に詰める */
 .sum-grid .kv { align-content: start; }
-.kv.road { cursor: pointer; }
-.kv.road:hover { border-color: var(--line-2); }
+.kv.road, .kv.dark { cursor: pointer; }
+.kv.road:hover, .kv.dark:hover { border-color: var(--line-2); }
+/* 暗い時間（タップで月と太陽の詳細） */
+.moon-detail { margin-top: 6px; font-size: 12px; }
+.moon-detail th { width: auto; padding-right: 10px; }
+.moon-detail .moon-ico { vertical-align: -3px; }
 .road-detail {
   margin: 6px 0 0;
   padding-top: 6px;
@@ -623,8 +609,6 @@ html.mb-native-on .toast.show { transform: translate(-50%, 0); }
   .topbar { flex-wrap: wrap; gap: 6px 8px; padding: 8px 12px; }
   .brand span { font-size: 14px; }
   .nights { order: 3; width: calc(100% + 8px); } /* 左右の margin: -4px の分 */
-  .moon-badge { margin-left: auto; font-size: 11.5px; gap: 6px; }
-  .moon-badge .muted { display: none; }
   .icon-btn { width: 30px; height: 30px; }
   .map-panel { width: 176px; padding: 8px; gap: 6px; left: 10px; }
   .map-panel-open { left: 10px; }
@@ -822,11 +806,10 @@ body.io-busy .io button { pointer-events: none; opacity: 0.6; }
   border: 1px solid var(--line); border-radius: 8px;
   background: var(--panel); color: var(--muted);
   font-size: 12.5px; white-space: nowrap; cursor: pointer;
-  margin-left: auto; /* 月の表示より左に置き、右側にまとめる */
+  margin-left: auto; /* 右側にまとめる */
 }
 .help-btn svg { width: 15px; height: 15px; fill: currentColor; }
 .help-btn:hover { color: var(--text); border-color: var(--line-2); }
-.help-btn + .moon-badge { margin-left: 0; }
 .help-dlg {
   width: min(920px, calc(100vw - 24px));
   height: min(760px, calc(100dvh - 24px));
@@ -893,7 +876,6 @@ body.io-busy .io button { pointer-events: none; opacity: 0.6; }
   .help-btn { width: 30px; padding: 0; justify-content: center; font-size: 0; }
   .help-btn svg { width: 17px; height: 17px; }
 }
-@media (max-width: 380px) { .moon-badge .mb-age { display: none; } } /* ロゴの文字は残し、月齢を省く */
 
 /* ---------- 読み上げソフトだけに伝える文字 ---------- */
 .sr-only {
@@ -912,7 +894,7 @@ body.io-busy .io button { pointer-events: none; opacity: 0.6; }
 .io input:focus, .io textarea:focus { border-color: var(--accent); }
 
 /* ---------- ボタンの高さを2種類にそろえる（標準 32px・小 28px） ---------- */
-.nights button, .help-btn, .moon-badge,
+.nights button, .help-btn,
 .chip-btn, .primary-btn, .danger-btn { min-height: 32px; }
 .chip-btn, .primary-btn, .danger-btn { display: inline-flex; align-items: center; justify-content: center; }
 .nights button { align-items: center; }
@@ -927,7 +909,6 @@ body.io-busy .io button { pointer-events: none; opacity: 0.6; }
   .icon-btn, .help-btn { width: 44px; height: 44px; min-height: 44px; }
   .help-btn { padding: 0; justify-content: center; font-size: 0; } /* 幅が足りないので ? のアイコンだけ */
   .help-btn svg { width: 18px; height: 18px; }
-  .moon-badge { min-height: 44px; padding: 0 6px; }
   .nights button { min-height: 40px; }
   .chip-btn, .primary-btn, .danger-btn { min-height: 40px; }
   .chip-btn.small, .d-actions .chip-btn, .route-btn { min-height: 36px; }

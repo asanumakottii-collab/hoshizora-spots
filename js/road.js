@@ -157,6 +157,5 @@ export function roadTooltip(r) {
   );
   if (r.jma?.ok) lines.push(`気象庁 解析積雪深: ${r.jma.label}（${jstShort(r.jma.at)}の実況）`);
   else if (r.jma) lines.push("気象庁 解析積雪深: 取得できず");
-  lines.push("", "スポット地点の予報です。途中の峠・冬季閉鎖・チェーン規制は道路情報で確認してください。");
   return lines.join("\n");
 }
