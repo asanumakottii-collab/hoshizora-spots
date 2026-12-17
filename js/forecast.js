@@ -45,14 +45,16 @@ export async function fetchDetail(lat, lng) {
 }
 
 // ---- 全スポットの雲量（一覧・おすすめ順用、モデル自動選択） ----
-// 地点ごとにキャッシュし、スポットが増えたときは足りない地点だけ取りに行く
+// 地点ごとにキャッシュし、スポットが増えたときは足りない地点だけ取りに行く。
+// Open-Meteo の無料枠は地点の数で数える（203か所で1回あたり約200回分、1日1万回まで）ので、
+// localStorage に保存してアプリを開き直しても2時間は使い回す（203か所で約130KB）
 const OV_KEY = "overview-cloud-v2";
 const okey = (s) => `${s.lat.toFixed(3)},${s.lng.toFixed(3)}`;
-export async function fetchOverview(spots, prev = null, { maxAgeMin = 30 } = {}) {
+export async function fetchOverview(spots, prev = null, { maxAgeMin = 120 } = {}) {
   let ov = prev;
   if (!ov) {
     try {
-      const c = JSON.parse(sessionStorage.getItem(OV_KEY) || "null");
+      const c = JSON.parse(localStorage.getItem(OV_KEY) || "null");
       if (c) ov = { at: c.at, series: new Map(c.series) };
     } catch {
       /* キャッシュなし */
@@ -80,7 +82,7 @@ export async function fetchOverview(spots, prev = null, { maxAgeMin = 30 } = {})
   }
   if (missing.length) {
     try {
-      sessionStorage.setItem(OV_KEY, JSON.stringify({ at: ov.at, series: [...ov.series] }));
+      localStorage.setItem(OV_KEY, JSON.stringify({ at: ov.at, series: [...ov.series] }));
     } catch {
       /* 保存できなくても問題なし */
     }
