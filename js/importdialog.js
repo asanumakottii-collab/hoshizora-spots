@@ -100,7 +100,7 @@ function renderLists() {
   if (!box) return;
   const ls = savedLists();
   box.innerHTML = ls.length
-    ? `<div class="io-sub">取り込んだリストは自動で更新します（開いたとき・30分ごと）。Googleマップで増えた場所は追加し、消した場所は、名前・場所・メモに手を加えていなければこちらからも消します。</div><ul class="io-lists">${ls
+    ? `<div class="io-sub">取り込んだリスト</div><ul class="io-lists">${ls
         .map(
           (x) => `<li><span class="io-lt">${esc(x.title)}</span><span class="muted">${x.count} か所・${when(x.at)} に更新</span>
           <button type="button" class="chip-btn small" data-reimport="${esc(x.url)}">今すぐ更新</button>
