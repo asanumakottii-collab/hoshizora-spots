@@ -114,6 +114,7 @@ index.html, css/, js/      サイト本体
   js/importdialog.js       「取り込み・書き出し」画面
   js/gmapssync.js          取り込んだ Googleマップのリストの自動更新
   js/help.js               右上の「説明」（データと表示の見方）
+  js/light.js              右上の月のボタンのライト（画面全体を赤か白に光らせる）
   js/helper.js             中継 API（Cloudflare Worker）の呼び出し
   js/jmasnow.js            気象庁「今後の雪」解析積雪深の読み取り（中継 API 設定時に有効）
 worker/                    Cloudflare Worker 用の中継サーバー（worker.js / wrangler.toml）

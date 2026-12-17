@@ -34,7 +34,6 @@ body {
   overflow: hidden;
   -webkit-font-smoothing: antialiased;
 }
-html.red { filter: grayscale(1) sepia(1) saturate(9) hue-rotate(-32deg) brightness(0.55) contrast(1.15); }
 button, input, select { font: inherit; color: inherit; }
 a { color: var(--blue); }
 .muted { color: var(--muted); }
@@ -988,4 +987,64 @@ body.io-busy .io button { pointer-events: none; opacity: 0.6; }
   .detail { overflow-y: auto; }
   .tabs { position: sticky; top: 0; z-index: 3; background: var(--panel); }
   html:not(.fs-on) .tab-body { flex: none; height: calc(100% - 40px); } /* 40px＝タブの列の高さ */
+}
+
+/* ---------- ライト（右上の月のボタン。js/light.js） ---------- */
+/* 画面全体を --light の一色にする。赤のときは文字・枠・つまみも赤だけ（--light-ink）で、緑・青の光を出さない */
+.light-dlg {
+  position: fixed; inset: 0;
+  width: 100vw; height: 100vh; height: 100dvh;
+  max-width: none; max-height: none;
+  margin: 0; padding: 0; border: 0;
+  background: var(--light, #000);
+  color: var(--light-ink, #e6e6e6);
+  -webkit-tap-highlight-color: transparent;
+  outline: none;
+}
+.light-dlg::backdrop { background: #000; }
+.light-ui {
+  position: absolute; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  width: min(420px, calc(100vw - 24px));
+  display: grid; grid-template-columns: auto 1fr auto; gap: 10px 12px; align-items: center;
+  padding: 12px 14px;
+  background: rgba(0, 0, 0, 0.72);
+  border: 1px solid var(--light-ink);
+  border-radius: 12px;
+  transition: opacity 0.4s;
+}
+.light-dlg.ui-off .light-ui { opacity: 0; pointer-events: none; }
+.light-dlg.ui-off { cursor: none; }
+.light-ui button {
+  min-height: 36px; padding: 0 14px;
+  background: transparent; color: var(--light-ink);
+  border: 1px solid var(--light-ink); border-radius: 8px;
+  cursor: pointer;
+}
+.light-ui :focus-visible { outline: 2px solid var(--light-ink); outline-offset: 2px; }
+.light-modes { display: flex; }
+.light-modes button { border-radius: 0; }
+.light-modes button:first-child { border-radius: 8px 0 0 8px; }
+.light-modes button:last-child { border-radius: 0 8px 8px 0; border-left: 0; }
+.light-modes button[aria-pressed="true"] { background: var(--light-ink); color: #000; font-weight: 700; }
+.light-level { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 12.5px; }
+.light-level span { flex: none; }
+.light-level output { flex: none; width: 3.2em; text-align: right; font-variant-numeric: tabular-nums; }
+.light-hint { grid-column: 1 / -1; margin: 0; font-size: 11.5px; opacity: 0.8; }
+/* スライダーも自前の色にする（標準のままだと青や白が出る） */
+.light-level input[type="range"] {
+  flex: 1; min-width: 0; height: 28px; margin: 0;
+  -webkit-appearance: none; appearance: none; background: transparent; cursor: pointer;
+}
+.light-level input[type="range"]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: var(--light-ink); }
+.light-level input[type="range"]::-moz-range-track { height: 4px; border-radius: 2px; background: var(--light-ink); }
+.light-level input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none;
+  width: 20px; height: 20px; margin-top: -8px; border-radius: 50%;
+  background: #000; border: 2px solid var(--light-ink);
+}
+.light-level input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border-radius: 50%; background: #000; border: 2px solid var(--light-ink); }
+@media (max-width: 420px) {
+  .light-ui { grid-template-columns: 1fr auto; }
+  .light-level { grid-column: 1 / -1; grid-row: 2; }
 }

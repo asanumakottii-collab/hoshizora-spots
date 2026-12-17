@@ -12,6 +12,7 @@ import { fetchJmaSnow, jmaSnowCached, JMA_ENABLED } from "./jmasnow.js";
 import { fetchDrive, driveCached, fmtDuration } from "./drive.js";
 import { initPaneResize } from "./panesize.js";
 import { openHelp } from "./help.js";
+import { initLight } from "./light.js";
 
 // ---------- 小物 ----------
 const $ = (s, el = document) => el.querySelector(s);
@@ -45,7 +46,6 @@ const settings = {
   lpSource: store.get("lpSource", "mix"),
   basemap: store.get("basemap", "pale"),
   showLayers: store.get("showLayers", false),
-  red: store.get("red", false),
   showList: store.get("showList", true),
   showDetail: store.get("showDetail", true),
   showMapPanel: store.get("showMapPanel", true),
@@ -89,7 +89,6 @@ async function init() {
     $("#mbFrame").hidden = true;
     $("#mbNote").hidden = false;
   }
-  applyRed();
   bindUI();
   await loadSpots();
   if (!state.spots.length) {
@@ -351,10 +350,7 @@ function bindUI() {
     renderList();
   });
   $("#locBtn").addEventListener("click", () => locate());
-  $("#redBtn").addEventListener("click", () => {
-    setSetting("red", !settings.red);
-    applyRed();
-  });
+  initLight({ store, button: $("#lightBtn") }); // 右上の月のボタン：画面全体を赤か白に光らせるライト（js/light.js）
   $("#tabs").addEventListener("click", (e) => {
     const b = e.target.closest("[data-tab]");
     if (b) setTab(b.dataset.tab);
@@ -457,11 +453,6 @@ function togglePane(which) {
   const key = which === "list" ? "showList" : "showDetail";
   setSetting(key, !settings[key]);
   applyPanes();
-}
-
-function applyRed() {
-  document.documentElement.classList.toggle("red", settings.red);
-  $("#redBtn").setAttribute("aria-pressed", String(settings.red));
 }
 
 function setView(v) {
@@ -1274,7 +1265,7 @@ function setFullscreen(on) {
 // PC などのブラウザでは、これまでどおり埋め込み用の表示（気温・湿度・全雲量・arcsec）
 function mbNativeState() {
   const s = state.sel;
-  // ダイアログ（スポットの編集など）を開いているときは、上に重ねている meteoblue が邪魔になるので隠す
+  // ダイアログ（スポットの編集・ライトなど）を開いているときは、上に重ねている meteoblue が邪魔になるので隠す
   if (!s || state.tab !== "seeing" || document.querySelector("dialog[open]")) return { show: false };
   const r = $(".tab-body").getBoundingClientRect();
   const vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
@@ -1282,7 +1273,7 @@ function mbNativeState() {
   const x0 = Math.max(r.left, 0), y0 = Math.max(r.top, 0);
   const x1 = Math.min(r.right, vw), y1 = Math.min(r.bottom, vh);
   if (x1 - x0 < 40 || y1 - y0 < 40) return { show: false };
-  return { show: true, url: L.seeingPage(s), x: x0 + scrollX, y: y0 + scrollY, w: x1 - x0, h: y1 - y0, red: !!settings.red };
+  return { show: true, url: L.seeingPage(s), x: x0 + scrollX, y: y0 + scrollY, w: x1 - x0, h: y1 - y0 };
 }
 // タブを開いている間は毎フレーム位置を確かめ、変わったときだけ送る（パネルの開閉・画面の回転などに追従する）
 function mbNativeTick() {
