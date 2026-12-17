@@ -1,8 +1,9 @@
 import * as L from "./links.js";
 import { MODELS, fetchDetail, fetchOverview, overviewCloud, meanBetween } from "./forecast.js";
 import { initSpotDialog, openSpotDialog } from "./spotdialog.js";
-import { initImportDialog, openImportDialog, peekClubList, importClubQuick } from "./importdialog.js";
-import { listSpots, samePlace, patchSpotAddrs } from "./spotstore.js";
+import { initImportDialog, openImportDialog, peekClubList, importClubQuick, refreshListsView } from "./importdialog.js";
+import { listSpots, samePlace, patchSpotAddrs, undoSync } from "./spotstore.js";
+import { startListSync, describeSync } from "./gmapssync.js";
 import { prefOf, reversePref } from "./placesearch.js";
 import { addLightPollution, setLightPollutionSource, LP_SOURCES, sampleMany, sampleLP, lpBest, nsbCss, nsbRgb, nsbLabel, NSB_STOPS } from "./lightpollution.js";
 import { nightList, nightInfo, darkWindow, hm, mdw, jstParts, sunAlt, moonAlt, skyState, SKY_LABEL, moonSvg, moonPhaseName, moonEvents } from "./astro.js";
@@ -106,6 +107,7 @@ async function init() {
   loadOverview();
   backfillAddresses();
   locate({ quiet: true }); // おすすめ順に近さを入れるため、起動のたびに現在地を取り直す
+  startListSync({ onSynced: onListsSynced });
   await mapReady;
   updateMapData();
   setInterval(() => {
@@ -222,6 +224,21 @@ function onLocalSaved({ action, id }) {
 
 function openAdd(spot = null) {
   openSpotDialog({ mode: "add", spot, spots: state.spots, center: mapCenter(), onDone: onLocalSaved });
+}
+
+// 取り込んだ Googleマップのリストが自動更新で変わったとき（gmapssync.js）
+function onListsSynced(rs) {
+  refreshSpots();
+  refreshListsView();
+  toast(describeSync(rs), {
+    label: "取り消す",
+    run: () => {
+      undoSync(rs);
+      refreshSpots();
+      refreshListsView();
+      toast("自動更新を取り消しました（取り消した場所は、次の自動更新でも戻しません）");
+    },
+  });
 }
 
 // ---------- UI イベント ----------
@@ -454,12 +471,22 @@ function setView(v) {
 }
 
 let toastTimer;
-function toast(msg) {
+// act: { label, run } を渡すと、ボタン付きで少し長めに出す（「取り消す」など）
+function toast(msg, act) {
   const t = $("#toast");
   t.textContent = msg;
+  t.classList.toggle("has-act", !!act);
+  if (act) {
+    const b = Object.assign(document.createElement("button"), { type: "button", className: "toast-act", textContent: act.label });
+    b.addEventListener("click", () => {
+      t.classList.remove("show", "has-act");
+      act.run();
+    }, { once: true });
+    t.append(" ", b);
+  }
   t.classList.add("show");
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.remove("show"), 3200);
+  toastTimer = setTimeout(() => t.classList.remove("show", "has-act"), act ? 10e3 : 3200);
 }
 
 function listStatus(msg) {

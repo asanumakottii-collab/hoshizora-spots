@@ -1,32 +1,17 @@
 // 「取り込み・書き出し」ダイアログ（Web公開版）
-import { listSpots, mergeSpots, replaceAll, exportData, isExportData } from "./spotstore.js";
+import { listSpots, mergeSpots, replaceAll, exportData, isExportData, savedLists, saveLists, forgetList, undoSync } from "./spotstore.js";
+import { syncListNow } from "./gmapssync.js";
 import { parseImport, extractKmz } from "./importer.js";
-import { hasApiBase, helperStatus, resolveMapUrl, fetchGmapsList } from "./helper.js";
+import { hasApiBase, helperStatus, resolveMapUrl } from "./helper.js";
 import { parseLocation } from "./spotdialog.js";
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-const LISTS_KEY = "hsc:gmapsLists";
 const CLUB_URL = "data/club_spots.json";
-
-const savedLists = () => {
-  try {
-    return JSON.parse(localStorage.getItem(LISTS_KEY) || "[]");
-  } catch {
-    return [];
-  }
-};
-const saveLists = (v) => {
-  try {
-    localStorage.setItem(LISTS_KEY, JSON.stringify(v.slice(0, 10)));
-  } catch {
-    /* ignore */
-  }
-};
 
 let onChange = () => {};
 let busy = false;
-let undo = null; // 直前の取り込み・削除を取り消すための、操作前の一覧
+let undo = null; // 直前の取り込み・削除を取り消す処理
 let undoLabel = "取り込みを取り消しました";
 
 export function initImportDialog({ onChanged }) {
@@ -45,8 +30,9 @@ export function initImportDialog({ onChanged }) {
     if (b) importList(b.dataset.reimport);
     const d = e.target.closest("[data-forget]");
     if (d) {
-      saveLists(savedLists().filter((x) => x.url !== d.dataset.forget));
+      forgetList(d.dataset.forget);
       renderLists();
+      onChange();
     }
   });
   $("#ioFile").addEventListener("change", async (e) => {
@@ -77,8 +63,9 @@ export function initImportDialog({ onChanged }) {
   $("#ioClear").addEventListener("click", clearAll);
   $("#ioResult").addEventListener("click", (e) => {
     if (e.target.closest("[data-undo]") && undo) {
-      replaceAll(undo);
+      undo();
       undo = null;
+      renderLists();
       onChange();
       result(undoLabel);
     }
@@ -99,16 +86,27 @@ export async function openImportDialog() {
   }
 }
 
+const when = (t) => {
+  const d = new Date(t);
+  const p = (n) => String(n).padStart(2, "0");
+  return `${d.getMonth() + 1}/${d.getDate()} ${p(d.getHours())}:${p(d.getMinutes())}`;
+};
+// 自動更新の結果が出たとき（画面を開いていれば一覧を書き直す）
+export function refreshListsView() {
+  if ($("#ioDlg").open) renderLists();
+}
 function renderLists() {
   const box = $("#ioLists");
   if (!box) return;
   const ls = savedLists();
   box.innerHTML = ls.length
-    ? `<div class="io-sub">前に取り込んだリスト（もう一度取り込むと、新しく増えた場所だけ追加します）</div><ul class="io-lists">${ls
+    ? `<div class="io-sub">取り込んだリストは自動で更新します（開いたとき・30分ごと）。Googleマップで増えた場所は追加し、消した場所は、名前・場所・メモに手を加えていなければこちらからも消します。</div><ul class="io-lists">${ls
         .map(
-          (x) => `<li><span class="io-lt">${esc(x.title)}</span><span class="muted">${x.count} か所・${new Date(x.at).toLocaleDateString("ja-JP")}</span>
-          <button type="button" class="chip-btn small" data-reimport="${esc(x.url)}">もう一度取り込む</button>
-          <button type="button" class="link-btn" data-forget="${esc(x.url)}" title="この一覧から外す（スポットは消えません）">外す</button></li>`,
+          (x) => `<li><span class="io-lt">${esc(x.title)}</span><span class="muted">${x.count} か所・${when(x.at)} に更新</span>
+          <button type="button" class="chip-btn small" data-reimport="${esc(x.url)}">今すぐ更新</button>
+          <button type="button" class="link-btn" data-forget="${esc(x.url)}" title="自動更新をやめる（取り込んだスポットは残ります）">外す</button>${
+            x.err ? `<span class="io-lerr">${when(x.checked)} は読み込めませんでした（${esc(x.err)}）</span>` : ""
+          }</li>`,
         )
         .join("")}</ul>`
     : "";
@@ -138,7 +136,7 @@ function report(label, r, extra = []) {
   if (r.bad.length) parts.push(`座標や名前が正しくない ${r.bad.length} 件は飛ばしました`);
   const lines = [`<div>${esc(label)}：${parts.join("。")}。</div>`, ...extra];
   if (r.added.length || upd) {
-    undo = r.before;
+    undo = () => replaceAll(r.before);
     undoLabel = "取り込みを取り消しました";
     lines.push(`<div><button type="button" class="link-btn" data-undo>この取り込みを取り消す</button></div>`);
   }
@@ -167,13 +165,35 @@ function importList(raw) {
     if (!url) throw new Error("リストの共有リンクを貼り付けてください");
     if (!/^https?:\/\//i.test(url)) throw new Error("https:// で始まるリンクを貼り付けてください");
     result(`<span class="muted">Googleマップのリストを読み込み中…</span>`);
-    const j = await fetchGmapsList(url);
-    const r = mergeSpots(j.spots);
-    saveLists([{ url, title: j.title, count: j.spots.length, at: Date.now() }, ...savedLists().filter((x) => x.url !== url)]);
-    renderLists();
+    let r;
+    try {
+      r = await syncListNow(url);
+    } finally {
+      renderLists();
+    }
     $("#ioListUrl").value = "";
-    report(`リスト「${j.title}」（${j.spots.length} か所）`, r);
+    reportList(r);
   });
+}
+
+// Googleマップのリストの取り込み・更新の結果
+function reportList(r) {
+  const parts = [];
+  if (r.added.length) parts.push(`<b>${r.added.length} か所</b>を追加しました`);
+  if (r.removed.length) parts.push(`リストから消えた <b>${r.removed.length} か所</b>を削除しました`);
+  if (r.kept.length) parts.push(`リストから消えた ${r.kept.length} か所は、手を加えてあるので残しました`);
+  if (!parts.length) parts.push(r.updated.length ? `登録済み <b>${r.updated.length} か所</b>の地域・住所を補完しました` : "変わった場所はありませんでした");
+  if (r.dup.length) parts.push(`登録済みの ${r.dup.length} か所はそのままです`);
+  if (r.skipped.length) parts.push(`自分で消した ${r.skipped.length} か所は戻していません`);
+  if (r.bad.length) parts.push(`座標や名前が正しくない ${r.bad.length} 件は飛ばしました`);
+  const lines = [`<div>${esc(`リスト「${r.title}」（${r.added.length + r.dup.length + r.skipped.length + r.bad.length} か所）`)}：${parts.join("。")}。</div>`];
+  if (r.changed) {
+    undo = () => undoSync(r);
+    undoLabel = "取り込みを取り消しました（取り消した場所は、次の自動更新でも戻しません）";
+    lines.push(`<div><button type="button" class="link-btn" data-undo>この取り込みを取り消す</button></div>`);
+    onChange();
+  }
+  result(lines.join(""));
 }
 
 // ---- ファイル・貼り付け ----
@@ -317,10 +337,18 @@ async function shareFile() {
 function clearAll() {
   const n = listSpots().length;
   if (!n) return result("登録されているスポットはありません");
-  if (!confirm(`登録した ${n} か所をすべて削除しますか？\n先に「ファイルに保存」でバックアップしておくと、あとで取り込み直せます。`)) return;
-  undo = listSpots();
+  const ls = savedLists();
+  const also = ls.length ? `\n取り込んだGoogleマップのリスト（${ls.length} 件）の自動更新もやめます。` : "";
+  if (!confirm(`登録した ${n} か所をすべて削除しますか？${also}\n先に「ファイルに保存」でバックアップしておくと、あとで取り込み直せます。`)) return;
+  const prev = listSpots();
+  undo = () => {
+    replaceAll(prev);
+    saveLists(ls);
+  };
   undoLabel = "削除を取り消して元に戻しました";
   replaceAll([]);
+  saveLists([]);
+  renderLists();
   onChange();
   result(`${n} か所を削除しました。<button type="button" class="link-btn" data-undo>元に戻す</button>`);
 }

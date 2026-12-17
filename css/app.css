@@ -638,6 +638,8 @@ html.fs-on body { background: var(--panel); }
   max-width: calc(100vw - 32px);
 }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
+.toast.has-act.show { pointer-events: auto; }
+.toast-act { background: none; border: 0; padding: 4px 2px; margin-left: 6px; color: var(--blue); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
 /* iPhoneアプリで meteoblue を重ねて表示している間は、その下に隠れないよう画面の上に出す */
 html.mb-native-on .toast { top: calc(env(safe-area-inset-top) + 10px); bottom: auto; transform: translate(-50%, -20px); }
 html.mb-native-on .toast.show { transform: translate(-50%, 0); }
@@ -829,6 +831,7 @@ html.mb-native-on .toast.show { transform: translate(-50%, 0); }
 .io-lists { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .io-lists li { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 12.5px; }
 .io-lt { font-weight: 600; color: var(--text); }
+.io-lerr { flex-basis: 100%; font-size: 11.5px; color: var(--poor); }
 .io-result button { justify-self: start; }
 .io-result { font-size: 13px; line-height: 1.6; padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(255, 207, 107, 0.4); background: rgba(255, 207, 107, 0.06); display: grid; gap: 4px; }
 .io-result .err { color: var(--bad); }
