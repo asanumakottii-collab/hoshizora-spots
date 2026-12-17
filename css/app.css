@@ -715,6 +715,7 @@ html.mb-native-on .toast.show { transform: translate(-50%, 0); }
 }
 .fld input:focus, .fld textarea:focus { border-color: var(--accent); }
 .dlg-info { font-size: 12.5px; min-height: 1.5em; display: grid; gap: 3px; margin-top: -4px; }
+.dlg-info:empty { display: none; } /* 場所をまだ選んでいないときは「場所」と「名前」の間を詰める */
 .dlg-info .warn { color: var(--poor); }
 .dlg-info .err, .dlg-error { color: var(--bad); font-size: 12.5px; }
 .dlg-error:empty { display: none; }
