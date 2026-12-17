@@ -219,7 +219,7 @@ function showInfo() {
   const box = $("#dlgInfo");
   const c = ctx?.coords;
   if (!c) {
-    box.innerHTML = `<span class="muted">地名・施設名で検索するか、座標・GoogleマップのURL・共有リンクを貼り付けてください。地図をクリックして「スポットに追加」からも追加できます。</span>`;
+    box.innerHTML = "";
     return;
   }
   const near = ctx.spots
