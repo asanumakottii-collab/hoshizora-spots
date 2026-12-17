@@ -407,10 +407,6 @@ select {
 .d-head { padding: 12px 14px 8px; display: grid; gap: 8px; border-bottom: 1px solid var(--line); }
 .d-title h1 { margin: 0; font-size: 19px; font-weight: 700; letter-spacing: 0.02em; }
 .d-sub { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--muted); margin-top: 2px; }
-.d-sub .coord {
-  background: none; border: 0; padding: 0; color: var(--muted);
-  font-variant-numeric: tabular-nums; cursor: copy; text-decoration: underline dotted;
-}
 .d-sub .note { color: var(--accent); }
 
 .tabs { display: flex; gap: 2px; padding: 0 10px; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; flex: none; }

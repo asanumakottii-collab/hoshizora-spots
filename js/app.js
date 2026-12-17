@@ -1125,15 +1125,14 @@ function nightLead() {
 function renderDetailHeader() {
   const s = state.sel;
   $("#dName").textContent = s.name;
-  const addr = s.addr ? s.addr.replace(/^〒\S+\s*/, "") : s.pref;
-  const where = s.custom ? "登録していない地点" : addr;
+  const where = s.custom ? "登録していない地点" : "";
   $("#dActions").innerHTML = s.custom
     ? `<button class="chip-btn accent" data-act="add">＋ スポットに追加</button>`
     : `<button class="chip-btn" data-act="edit">編集・削除</button>`;
-  $("#dSub").innerHTML = `${where ? `<span>${esc(where)}</span>` : ""}<button class="coord" title="座標をコピー">${s.lat.toFixed(5)}, ${s.lng.toFixed(5)}</button>${s.note ? `<span class="note">${esc(s.note)}</span>` : ""}`;
-  $("#dSub .coord").addEventListener("click", () => {
-    navigator.clipboard?.writeText(`${s.lat}, ${s.lng}`).then(() => toast("座標をコピーしました"), () => toast("コピーできませんでした"));
-  });
+  // 住所・座標は出さない（地点の種類とメモだけ）
+  const sub = `${where ? `<span>${esc(where)}</span>` : ""}${s.note ? `<span class="note">${esc(s.note)}</span>` : ""}`;
+  $("#dSub").innerHTML = sub;
+  $("#dSub").hidden = !sub;
   $("#dRoute").href = L.gmapsPlace(s); // スポットそのもの（ルートではなく）を開く
 }
 
