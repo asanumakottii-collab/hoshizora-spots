@@ -16,9 +16,11 @@ export function syncListNow(url) {
   return exclusive(() => syncOne(url));
 }
 
-async function syncOne(url) {
+// auto: 自動更新から。読み込んでいる間にリストが外されたり削除されたりしたら、何もしない
+async function syncOne(url, auto = false) {
   try {
     const j = await fetchGmapsList(url);
+    if (auto && !savedLists().some((l) => l.url === url)) return null;
     return syncList(url, j.title, j.spots);
   } catch (e) {
     markListChecked(url, e.message || String(e));
@@ -33,8 +35,8 @@ async function syncAll() {
   const out = [];
   for (const l of due) {
     try {
-      const r = await syncOne(l.url);
-      if (r.added.length || r.removed.length || r.kept.length) out.push(r);
+      const r = await syncOne(l.url, true);
+      if (r && (r.added.length || r.removed.length || r.kept.length)) out.push(r);
     } catch {
       /* 読めなかったときは次の機会に。理由は取り込み画面の一覧に出す */
     }

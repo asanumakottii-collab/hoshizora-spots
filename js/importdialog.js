@@ -1,5 +1,5 @@
 // 「取り込み・書き出し」ダイアログ（Web公開版）
-import { listSpots, mergeSpots, replaceAll, exportData, isExportData, savedLists, saveLists, forgetList, undoSync } from "./spotstore.js";
+import { listSpots, mergeSpots, replaceAll, exportData, isExportData, savedLists, saveLists, forgetList, undoSync, listSpotCounts, removeList } from "./spotstore.js";
 import { syncListNow } from "./gmapssync.js";
 import { parseImport, extractKmz } from "./importer.js";
 import { hasApiBase, helperStatus, resolveMapUrl } from "./helper.js";
@@ -34,6 +34,8 @@ export function initImportDialog({ onChanged }) {
       renderLists();
       onChange();
     }
+    const x = e.target.closest("[data-drop]");
+    if (x) dropList(x.dataset.drop);
   });
   $("#ioFile").addEventListener("change", async (e) => {
     const f = e.target.files?.[0];
@@ -104,7 +106,8 @@ function renderLists() {
         .map(
           (x) => `<li><span class="io-lt">${esc(x.title)}</span><span class="muted">${x.count} か所・${when(x.at)} に更新</span>
           <button type="button" class="chip-btn small" data-reimport="${esc(x.url)}">今すぐ更新</button>
-          <button type="button" class="link-btn" data-forget="${esc(x.url)}" title="自動更新をやめる（取り込んだスポットは残ります）">外す</button>${
+          <button type="button" class="link-btn" data-forget="${esc(x.url)}" title="自動更新をやめる（取り込んだスポットは残ります）">外す</button>
+          <button type="button" class="link-btn danger" data-drop="${esc(x.url)}" title="このリストで追加したスポットを削除し、自動更新もやめる">削除</button>${
             x.err ? `<span class="io-lerr">${when(x.checked)} は読み込めませんでした（${esc(x.err)}）</span>` : ""
           }</li>`,
         )
@@ -174,6 +177,32 @@ function importList(raw) {
     $("#ioListUrl").value = "";
     reportList(r);
   });
+}
+
+// リストを削除（このリストで追加したスポットだけを消し、自動更新もやめる）
+function dropList(url) {
+  if (busy) return;
+  const meta = savedLists().find((l) => l.url === url);
+  if (!meta) return;
+  const c = listSpotCounts(url);
+  const lines = c.only
+    ? [`リスト「${meta.title}」で追加した ${c.only} か所を削除しますか？`]
+    : [`リスト「${meta.title}」で追加したスポットは、もう残っていません。リストを一覧から削除しますか？`];
+  if (c.edited) lines.push(`（うち ${c.edited} か所は、名前・場所・メモを変えてあります）`);
+  if (c.shared) lines.push(`ほかのリストにも入っている ${c.shared} か所は残します。`);
+  lines.push("このリストの自動更新もやめます。取り込む前から登録していたスポットは消えません。");
+  if (!confirm(lines.join("\n"))) return;
+  const r = removeList(url);
+  undo = () => {
+    replaceAll(r.before);
+    saveLists(r.beforeLists);
+  };
+  undoLabel = `リスト「${meta.title}」の削除を取り消して元に戻しました`;
+  renderLists();
+  onChange();
+  result(
+    `<div>リスト「${esc(meta.title)}」を削除しました${r.removed.length ? `（スポット <b>${r.removed.length} か所</b>を削除）` : ""}。<button type="button" class="link-btn" data-undo>元に戻す</button></div>`,
+  );
 }
 
 // Googleマップのリストの取り込み・更新の結果

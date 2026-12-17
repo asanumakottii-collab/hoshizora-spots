@@ -180,6 +180,31 @@ export function forgetList(url) {
   }
   if (n) saveAll(all);
 }
+// リストを削除する：このリストだけから取り込んだスポットを消し、自動更新もやめる
+// ほかのリストにも入っている場所は残す（このリストとの結び付きだけ外す）。取り込む前から登録していた場所は対象外
+export function listSpotCounts(url) {
+  const mine = listSpots().filter((x) => x.lists?.includes(url));
+  const only = mine.filter((x) => x.lists.length === 1);
+  return { only: only.length, edited: only.filter((x) => x.edited).length, shared: mine.length - only.length };
+}
+export function removeList(url) {
+  const before = listSpots();
+  const beforeLists = savedLists();
+  const removed = [], rest = [];
+  for (const x0 of before) {
+    if (!x0.lists?.includes(url)) {
+      rest.push(x0);
+      continue;
+    }
+    const x = { ...x0, lists: x0.lists.filter((k) => k !== url) };
+    if (x.lists.length) rest.push(x);
+    else removed.push(x);
+  }
+  saveAll(rest);
+  saveLists(beforeLists.filter((l) => l.url !== url));
+  return { removed, before, beforeLists };
+}
+
 const unlink = (x) => {
   delete x.lists;
   delete x.gpos;
@@ -233,7 +258,8 @@ export function syncList(url, title, items) {
         dirty = true;
       }
       // 自動更新ができる前にこのリストから取り込んだ場所（名前・座標・メモがリストと同じもの）に印を付ける
-      const migrate = !meta?.tagged && !hit.lists && hit.name === c.name && hit.lat === c.lat && hit.lng === c.lng && (hit.note || "") === c.note;
+      // （初めて取り込むリストでは付けない。前から登録していた場所を、このリストのものとして扱わないように）
+      const migrate = meta && !meta.tagged && !hit.lists && hit.name === c.name && hit.lat === c.lat && hit.lng === c.lng && (hit.note || "") === c.note;
       if ((hit.lists || migrate) && !hit.lists?.includes(url)) {
         hit.lists = [...(hit.lists || []), url];
         hit.gpos ??= [c.lat, c.lng];
