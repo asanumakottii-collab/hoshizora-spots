@@ -816,7 +816,6 @@ function renderLegend() {
     <div class="lg-title">空の暗さ NSB <small>mag/arcsec²</small></div>
     <div class="lg-bar" style="background:linear-gradient(90deg,${grad.join(",")})"></div>
     <div class="lg-ticks"><span>明 17</span><span>19</span><span>21</span><span>22 暗</span></div>
-    <div class="lg-note">一覧の点線の枠＝REI-NSB に無い場所を WA2015 で補完した値</div>
     <div class="lg-title">ピン＝選んだ夜の雲量</div>
     <div class="lg-pins"><span><i style="background:#fff;width:11px;height:11px"></i>〜20%</span><span><i style="background:#97a3b8"></i>〜50%</span><span><i style="background:#454e60;width:8px;height:8px"></i>50%〜</span></div>`;
 }
