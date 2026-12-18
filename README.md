@@ -3,7 +3,7 @@
 観測地の候補を登録しておくと、選んだ夜の **雲量予報（4モデル）・空の暗さ（光害）・月・薄明・路面（雪・凍結）** をまとめて見比べ、「晴れ × 暗さ × 近さ」のおすすめ順に並べる Web サイトです。SCW・Windy・meteoblue（シーイング）・ストリートビューも1画面で開けます。
 
 地文研究会の中で引き継げるよう、個人の Googleマップのリストへの依存をなくし、**各自がブラウザ内でスポットを登録・保存する** 形にしています。
-使い方の説明書は `manual/manual.pdf`（LaTeX の元ファイルは `manual/manual.tex`）。
+使い方の説明書は Web版・アプリ版の共通版を1つにまとめ、このリポジトリの外（作成者の手元の `共有用マニュアル/manual.pdf`、LaTeX の元ファイルは `manual.tex`）で管理しています（アプリ版の配布用 zip には `共有用マニュアル/` フォルダごと入っています）。
 
 ## 部員の使い方
 
@@ -122,5 +122,4 @@ vendor/                    同梱ライブラリ（MapLibre GL / COG Protocol / 
 data/club_spots.json       天文部共有リスト
 data/lightpollution/       光害データ（REI-NSB 2024、World Atlas 2015）
 icons/, manifest.webmanifest  スマホの「ホーム画面に追加」用アイコン・設定
-manual/                    取扱説明書（LaTeX と PDF）
 ```
