@@ -7,11 +7,15 @@
 //   2 凍結しやすい  最低気温 ≤ 0℃ かつ 路面が濡れている（W の前24時間〜W の降水 ≥ 0.5mm）
 //   1 局所凍結に注意 最低気温 ≤ 3℃（乾いていても橋の上・日陰・沢沿いは凍る）
 //   0 兆候なし      どれにも当たらない（「安全」とは言わない）
-// まとめ方: 2モデル以上が届いている段階のうち一番上（多数決）。判定できるモデルが1つならその段階。
+// まとめ方: 票（モデルの重み。forecast.js の MODELS）が2票以上届いている段階のうち一番上。
+// MSM は1つで2票になるので、MSM の段階より下にはならない。ほかのモデルは2つそろえば MSM より上に引き上げる
+// （MSM には積雪の深さが無く、前からの積雪を見落とすので、MSM で下げることはしない）。
+// 判定できるモデルが1つならその段階。
 // 気象庁の実況で積雪があれば、72時間以内の夜は雪道、それより先の夜は少なくとも凍結しやすい。
 import { MODELS } from "./forecast.js";
 
 const HOUR = 3600e3;
+const VOTES = 2; // この票数以上が届いている段階を採用する
 
 export const ROAD_RULE = {
   before: 2 * HOUR, // 日没の何時間前から
@@ -102,7 +106,9 @@ export function roadRisk(d, info, jma) {
   let level = -1, rep = null, minority = null;
   if (results.length) {
     const sorted = [...results].sort((a, b) => b.level - a.level);
-    level = sorted.length === 1 ? sorted[0].level : sorted[1].level;
+    let votes = 0;
+    const hit = sorted.find((r) => (votes += MODELS.find((m) => m.id === r.id).weight) >= VOTES);
+    level = (hit || sorted[sorted.length - 1]).level;
     const at = results.filter((r) => r.level === level);
     rep = PREFER.map((id) => at.find((r) => r.id === id)).find(Boolean) || at[0];
     if (sorted[0].level > level) minority = `${label(sorted[0].id)}は${ROAD_LEVELS[sorted[0].level].short}`;

@@ -1,5 +1,5 @@
 import * as L from "./links.js";
-import { MODELS, fetchDetail, fetchOverview, overviewCloud, meanBetween } from "./forecast.js";
+import { MODELS, CLOUD_LEVELS, cloudLevel, fetchDetail, fetchOverview, overviewCloud, meanBetween, weightedCloud } from "./forecast.js";
 import { initSpotDialog, openSpotDialog } from "./spotdialog.js";
 import { initImportDialog, openImportDialog, peekClubList, importClubQuick, refreshListsView } from "./importdialog.js";
 import { listSpots, samePlace, patchSpotAddrs, undoSync } from "./spotstore.js";
@@ -713,10 +713,9 @@ function applyBasemap() {
 }
 
 function cloudStyle(c) {
-  if (c == null) return { fill: "#c9d2e3", r: 5 };
-  if (c <= 20) return { fill: "#ffffff", r: 6.5 };
-  if (c <= 50) return { fill: "#97a3b8", r: 5.5 };
-  return { fill: "#454e60", r: 4.5 };
+  if (c == null) return { fill: "#c9d2e3", r: 3.5 }; // 予報なし・読み込み中は小さい点
+  const l = cloudLevel(c);
+  return { fill: l.pin, r: l.r };
 }
 
 function spotsGeoJSON() {
@@ -818,7 +817,7 @@ function renderLegend() {
     <div class="lg-bar" style="background:linear-gradient(90deg,${grad.join(",")})"></div>
     <div class="lg-ticks"><span>明 17</span><span>19</span><span>21</span><span>22 暗</span></div>
     <div class="lg-title">ピン＝選んだ夜の雲量</div>
-    <div class="lg-pins"><span><i style="background:#fff;width:11px;height:11px"></i>〜20%</span><span><i style="background:#97a3b8"></i>〜50%</span><span><i style="background:#454e60;width:8px;height:8px"></i>50%〜</span></div>`;
+    <div class="lg-pins">${CLOUD_LEVELS.slice(0, 4).map((l, k, a) => `<span><i style="background:${l.pin};width:${l.r * 2 - 2}px;height:${l.r * 2 - 2}px"></i>${k < 3 ? `〜${l.max}%` : `${a[k - 1].max}%〜`}</span>`).join("")}</div>`;
 }
 
 // ---------- 光害値（各スポット） ----------
@@ -1417,13 +1416,17 @@ function verdictHtml(d, info) {
   const ms = modelMeans(d, info.dusk, info.dawn);
   const vals = ms.filter((m) => m.v != null);
   if (!vals.length) return `<div class="verdict">この夜はまだ予報の範囲外です。</div>`;
-  const avg = vals.reduce((a, m) => a + m.v, 0) / vals.length;
+  // 夜の途中までしか無いモデル（MSM など）の重みが偏らないよう、時間ごとに重み付き平均してから夜の平均を取る
+  const avg = meanBetween(d.times, weightedCloud(d), info.dusk, info.dawn);
   const spread = Math.max(...vals.map((m) => m.v)) - Math.min(...vals.map((m) => m.v));
-  const mood = avg <= 20 ? ["good", "晴れ予想"] : avg <= 45 ? ["mid", "晴れ間あり"] : avg <= 70 ? ["poor", "雲が多い"] : ["bad", "曇り予想"];
-  const agree = vals.length < 2 ? "" : spread >= 40 ? `<span class="warn">モデル間で予想が大きく割れています（差 ${Math.round(spread)}%）</span>` : spread >= 20 ? `<span>モデル間の差 ${Math.round(spread)}%</span>` : `<span>4モデルがおおむね一致</span>`;
-  return `<div class="verdict ${mood[0]}">
-    <div class="v-main"><b>${mood[1]}</b><span>暗い時間の平均雲量 <strong>${Math.round(avg)}%</strong></span>${agree}</div>
-    <div class="v-models">${ms.map((m) => `<span>${m.label} <b>${m.v == null ? "—" : Math.round(m.v) + "%"}</b></span>`).join("")}</div>
+  const mood = cloudLevel(avg);
+  // MSM が途中までしか無い夜は、平均を補正していることを書く（1時間も無い海外などは補正しない）
+  const msm = d.series.jma_msm.cloud_cover;
+  const filled = msm.some((v) => v != null) && d.times.some((t, i) => t >= info.dusk && t <= info.dawn && msm[i] == null);
+  const agree = vals.length < 2 ? "" : spread >= 40 ? `<span class="warn">モデル間で予想が大きく割れています（差 ${Math.round(spread)}%）</span>` : spread >= 20 ? `<span>モデル間の差 ${Math.round(spread)}%</span>` : `<span>${vals.length}モデルがおおむね一致</span>`;
+  return `<div class="verdict ${mood.cls}">
+    <div class="v-main"><b>${mood.label}</b><span>暗い時間の平均雲量 <strong>${Math.round(avg)}%</strong></span>${mood.cls === "fair" ? "<span>外れることも多い</span>" : ""}${agree}</div>
+    <div class="v-models">${ms.map((m) => `<span>${m.label} <b>${m.v == null ? "—" : Math.round(m.v) + "%"}</b></span>`).join("")}</div>${filled ? `\n    <div class="v-note">MSM が届かない時間があるので、平均は4モデルがそろう夜に合わせて低めに補正しています。</div>` : ""}
   </div>`;
 }
 
@@ -1469,11 +1472,8 @@ function heatmapHtml(d, info) {
         rowsHtml.push(`<tr class="r-sub"><th class="rl">${lbl}</th>${idx.map((i, k) => cell(ser[v][i], k)).join("")}</tr>`);
     }
   }
-  const avg = idx.map((i) => {
-    const v = MODELS.map((m) => d.series[m.id].cloud_cover[i]).filter((x) => x != null);
-    return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
-  });
-  rowsHtml.push(`<tr class="r-avg"><th class="rl">4モデル平均</th>${avg.map((v, k) => cell(v, k)).join("")}</tr>`);
+  const avg = weightedCloud(d);
+  rowsHtml.push(`<tr class="r-avg"><th class="rl" title="MSM を重くした平均（MSM が無い時間は低めに補正）">加重平均</th>${idx.map((i, k) => cell(avg[i], k)).join("")}</tr>`);
 
   // 地上の気象（MSM、なければ ECMWF）
   const pick = (v, i) => d.series.jma_msm[v][i] ?? d.series.ecmwf_ifs025[v][i];
@@ -1498,7 +1498,7 @@ function heatmapHtml(d, info) {
 
 function sourcesHtml() {
   const jmaSrc = JMA_ENABLED ? `路面の積雪の実況: <a href="https://www.jma.go.jp/bosai/snow/" target="_blank" rel="noopener">気象庁「今後の雪」</a>の解析積雪深（出典: 気象庁ホームページ）。` : "";
-  return `<p class="sources">雲量・気温など: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>（ECMWF IFS 0.25° / NOAA GFS / DWD ICON / 気象庁 MSM、CC BY 4.0）。一覧の雲量は Open-Meteo の自動選択モデル。月・薄明は計算値。${jmaSrc}路面の判定はスポット地点だけの目安です。途中の峠・冬季閉鎖・チェーン規制は道路情報で確認してください。</p>`;
+  return `<p class="sources">雲量・気温など: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>（ECMWF IFS 0.25° / NOAA GFS / DWD ICON / 気象庁 MSM、CC BY 4.0）。一覧・地図ピンの雲量は、予報まとめと同じ加重平均（MSM を重くした平均）。月・薄明は計算値。${jmaSrc}路面の判定はスポット地点だけの目安です。途中の峠・冬季閉鎖・チェーン規制は道路情報で確認してください。</p>`;
 }
 
 // ---------- URL ハッシュ（再読み込みしても同じ表示に戻る） ----------
