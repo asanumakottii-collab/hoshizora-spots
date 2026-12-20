@@ -524,12 +524,17 @@ html.fs-on body { background: var(--panel); }
 #sumNsb { grid-column: span 2; }
 /* 隣のカードが高くなっても、見出しと値は上に詰める */
 .sum-grid .kv { align-content: start; }
-.kv.road, .kv.dark { cursor: pointer; }
-.kv.road:hover, .kv.dark:hover { border-color: var(--line-2); }
+.kv.road, .kv.dark, .kv.lp { cursor: pointer; }
+.kv.road:hover, .kv.dark:hover, .kv.lp:hover { border-color: var(--line-2); }
 /* 暗い時間（タップで月と太陽の詳細） */
 .moon-detail { margin-top: 6px; font-size: 12px; }
 .moon-detail th { width: auto; padding-right: 10px; }
 .moon-detail .moon-ico { vertical-align: -3px; }
+/* 空の暗さ（タップで REI-NSB と WA2015 の値の比較） */
+.lp-detail { margin-top: 6px; font-size: 12px; }
+.lp-detail th { width: 1%; padding-right: 16px; }
+.lp-detail th small { margin-left: 6px; font-weight: 400; }
+.lp-detail .nsb { min-width: 46px; }
 .road-detail {
   margin: 6px 0 0;
   padding-top: 6px;

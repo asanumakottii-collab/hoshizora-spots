@@ -5,7 +5,7 @@ import { initImportDialog, openImportDialog, peekClubList, importClubQuick, refr
 import { listSpots, samePlace, patchSpotAddrs, undoSync } from "./spotstore.js";
 import { startListSync, describeSync } from "./gmapssync.js";
 import { prefOf, reversePref } from "./placesearch.js";
-import { addLightPollution, setLightPollutionSource, LP_SOURCES, sampleMany, sampleLP, lpBest, nsbCss, nsbRgb, nsbLabel, NSB_STOPS } from "./lightpollution.js";
+import { addLightPollution, setLightPollutionSource, LP_SOURCES, sampleMany, sampleLP, lpBest, waToRei, nsbCss, nsbRgb, nsbLabel, NSB_STOPS } from "./lightpollution.js";
 import { nightList, nightInfo, darkWindow, hm, mdw, jstParts, sunAlt, moonAlt, skyState, SKY_LABEL, moonSvg, moonPhaseName, moonEvents } from "./astro.js";
 import { roadRisk, roadTooltip } from "./road.js";
 import { fetchJmaSnow, jmaSnowCached, JMA_ENABLED } from "./jmasnow.js";
@@ -324,17 +324,18 @@ function bindUI() {
     select(state.spots[+li.dataset.i], { fly: true });
   });
   $("#tabSummary").addEventListener("click", (e) => {
-    const card = e.target.closest("#sumRoad.road, #sumDark");
+    const card = e.target.closest("#sumRoad.road, #sumDark, #sumNsb.lp");
     if (!card) return;
-    const det = card.querySelector(".road-detail, .moon-detail");
+    const det = card.querySelector(".road-detail, .moon-detail, .lp-detail");
     if (!det) return;
     det.hidden = !det.hidden;
     card.setAttribute("aria-expanded", String(!det.hidden));
     if (card.id === "sumDark") darkOpen = !det.hidden;
+    if (card.id === "sumNsb") lpOpen = !det.hidden;
   });
   $("#tabSummary").addEventListener("keydown", (e) => {
     if (e.key !== "Enter" && e.key !== " ") return;
-    const card = e.target.closest("#sumRoad.road, #sumDark");
+    const card = e.target.closest("#sumRoad.road, #sumDark, #sumNsb.lp");
     if (!card) return;
     e.preventDefault();
     card.click();
@@ -1341,14 +1342,40 @@ async function renderSummary() {
   });
 }
 
-// 空の暗さ: 値（チップ）と目安だけ。データ源の内訳はチップのツールチップに出す
+// 光害カードの詳細を開いているか（カードは予報が届くたびに描き直すので、ここに覚えておく）
+let lpOpen = false;
+
+// 空の暗さ: 値（チップ）と目安。タップ／クリックで、REI-NSB と WA2015 の値の比較を開閉する
 function nsbKv(lp) {
   const b = lpBest(lp);
   const head = `<span>空の暗さ（光害）</span>`;
   if (b === undefined) return `<div class="kv" id="sumNsb">${head}<b>${nsbChip(lp)} <small>読み取り中…</small></b></div>`;
   if (b == null) return `<div class="kv" id="sumNsb">${head}<b>${nsbChip(lp)} <small>データなし</small></b></div>`;
   const src = b.src === "wa" ? "WA2015" : "REI-NSB";
-  return `<div class="kv" id="sumNsb">${head}<b>${nsbChip(lp)} ${nsbLabel(b.v)} <small>mag/arcsec²（${src}）</small></b></div>`;
+  return `<div class="kv lp" id="sumNsb" tabindex="0" role="button" aria-expanded="${lpOpen}" title="タップ（クリック）で REI-NSB と WA2015 の値を比較">
+    ${head}
+    <b>${nsbChip(lp)} ${nsbLabel(b.v)} <small>mag/arcsec²（${src}）</small></b>
+    ${lpCompareHtml(lp)}
+  </div>`;
+}
+// 2つのデータの比較。値はどちらも換算しないそのままの NSB。
+// REI-NSB が無いところは差の代わりに、カードの値（WA2015 を REI-NSB 相当に換算したもの）を出す
+function lpCompareHtml(lp) {
+  const val = (v, none = "データなし") =>
+    v == null ? `<small>${none}</small>` : `<span class="nsb" style="--c:${nsbCss(v)};--t:${inkOn(nsbRgb(v))}">${v.toFixed(2)}</span>`;
+  const row = (name, note, v) => `<tr><th>${name}<small>${note}</small></th><td>${v}</td></tr>`;
+  let last = "";
+  if (lp.rei != null && lp.wa != null) {
+    const d = lp.wa - lp.rei;
+    last = row("差", "WA2015 − REI-NSB", `${d >= 0 ? "+" : "−"}${Math.abs(d).toFixed(2)}`);
+  } else if (lp.wa != null) {
+    last = row("換算値", "WA2015 を REI-NSB 相当に", val(waToRei(lp.wa)));
+  }
+  return `<table class="mp-tbl lp-detail"${lpOpen ? "" : " hidden"}>
+      ${row("REI-NSB", "2024年・全天", val(lp.rei))}
+      ${row("WA2015", "2014年・天頂", val(lp.wa, lp.err ? "読み込めませんでした" : undefined))}
+      ${last}
+    </table>`;
 }
 
 // 路面（雪・凍結）: d が null なら取得中、false なら予報を取れなかった
