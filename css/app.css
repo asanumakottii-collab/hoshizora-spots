@@ -18,6 +18,12 @@
   --poor: #ffb057;
   --bad: #ff7676;
   --radius: 10px;
+  --gutter: 16px; /* 上部バー・一覧・詳細で共通の左右の余白。見出し・タブの文字・カードの左端をこの線にそろえる */
+  /* ノッチや角丸にかからないようにする分（アプリの画面の中では 0） */
+  --sat: env(safe-area-inset-top, 0px);
+  --sar: env(safe-area-inset-right, 0px);
+  --sab: env(safe-area-inset-bottom, 0px);
+  --sal: env(safe-area-inset-left, 0px);
   --font: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic UI", system-ui, sans-serif;
   color-scheme: dark;
 }
@@ -49,7 +55,7 @@ small { font-size: 0.8em; color: var(--muted); font-weight: 400; }
   display: flex;
   align-items: center;
   gap: 14px;
-  padding: 8px 14px;
+  padding: calc(8px + var(--sat)) calc(var(--gutter) + var(--sar)) 8px calc(var(--gutter) + var(--sal));
   border-bottom: 1px solid var(--line);
   background: linear-gradient(180deg, #0b1020, var(--bg));
   min-width: 0;
@@ -61,7 +67,7 @@ small { font-size: 0.8em; color: var(--muted); font-weight: 400; }
 /* PC幅では上部の真ん中に置く（ロゴと右のボタンの幅に左右されないよう、バーの中央に固定） */
 @media (min-width: 900px) {
   .topbar { position: relative; }
-  .night-pick { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 50; } /* transform で重なりの層が分かれるので、一覧が地図の上に出るように */
+  .night-pick { position: absolute; left: 50%; top: calc(50% + var(--sat) / 2); transform: translate(-50%, -50%); z-index: 50; } /* transform で重なりの層が分かれるので、一覧が地図の上に出るように */
 }
 .np-arrow, .np-cur {
   border: 1px solid var(--line);
@@ -140,7 +146,7 @@ small { font-size: 0.8em; color: var(--muted); font-weight: 400; }
 
 /* ---------- レイアウト ---------- */
 .layout {
-  --lw: 300px;
+  --lw: 312px;
   --mw: 320px;
   --dw: minmax(540px, 46%);
   display: grid;
@@ -148,10 +154,14 @@ small { font-size: 0.8em; color: var(--muted); font-weight: 400; }
   min-height: 0;
 }
 .pane { min-height: 0; min-width: 0; position: relative; }
-.list-pane { border-right: 1px solid var(--line); display: flex; flex-direction: column; background: var(--panel); }
-.detail-pane { border-left: 1px solid var(--line); background: var(--panel); display: flex; flex-direction: column; }
+.list-pane { padding-left: var(--sal); border-right: 1px solid var(--line); display: flex; flex-direction: column; background: var(--panel); }
+.detail-pane { padding-right: var(--sar); border-left: 1px solid var(--line); background: var(--panel); display: flex; flex-direction: column; }
 @media (max-width: 1279px) {
   .layout { --lw: 270px; --mw: 260px; --dw: minmax(480px, 52%); }
+}
+/* 3列の最小幅の合計が画面を超えて、詳細の右端が切れないように */
+@media (max-width: 1023px) {
+  .layout { --lw: calc(240px + var(--sal)); --mw: 220px; --dw: minmax(360px, 46%); }
 }
 
 /* 一覧・詳細パネルの表示切り替え（PC幅のみ。スマホは下のタブで切り替え） */
@@ -224,7 +234,8 @@ html.pane-resizing iframe { pointer-events: none; }
 @media (max-width: 899px) { .pane-resizer { display: none; } }
 
 /* ---------- 一覧 ---------- */
-.list-tools { padding: 10px 10px 6px; display: grid; gap: 8px; border-bottom: 1px solid var(--line); }
+/* 列を minmax(0, 1fr) にして、同期の表示が長いときも「＋ 追加」「現在地」が枠の外へ押し出されないようにする */
+.list-tools { padding: 12px var(--gutter) 8px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; border-bottom: 1px solid var(--line); }
 .list-tools input[type="search"] {
   width: 100%;
   flex: 1;
@@ -236,7 +247,7 @@ html.pane-resizing iframe { pointer-events: none; }
 }
 .list-tools input[type="search"]:focus { border-color: var(--accent); }
 .list-tools input[type="search"]:focus-visible { outline-offset: 1px; }
-.list-tools .row { display: flex; gap: 6px; align-items: center; }
+.list-tools .row { display: flex; gap: 8px; align-items: center; }
 select {
   background: var(--panel-2);
   border: 1px solid var(--line);
@@ -255,7 +266,7 @@ select {
   white-space: nowrap;
 }
 .chip-btn:hover { border-color: var(--line-2); }
-.list-meta { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--muted); }
+.list-meta { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
 .link-btn {
   background: none;
   border: 0;
@@ -271,13 +282,13 @@ select {
 .link-btn:disabled { color: var(--dim); cursor: wait; }
 .list-status { font-size: 12px; color: var(--accent); }
 
-.spot-list { list-style: none; margin: 0; padding: 4px 0 70px; overflow-y: auto; flex: 1; }
+.spot-list { list-style: none; margin: 0; padding: 4px 0 calc(24px + var(--sab)); overflow-y: auto; flex: 1; }
 .spot {
   display: grid;
   grid-template-columns: 42px 1fr auto;
   align-items: center;
   gap: 10px;
-  padding: 7px 10px;
+  padding: 8px var(--gutter) 8px calc(var(--gutter) - 3px); /* 3px＝選択中の印の幅 */
   cursor: pointer;
   border-left: 3px solid transparent;
 }
@@ -425,18 +436,19 @@ select {
 .empty { margin: auto; padding: 40px 32px; text-align: center; max-width: 420px; }
 .empty p:first-child { font-size: 15px; }
 .detail { display: flex; flex-direction: column; min-height: 0; height: 100%; }
-.d-head { padding: 12px 14px 8px; display: grid; gap: 8px; border-bottom: 1px solid var(--line); }
+.d-head { padding: 12px var(--gutter) 8px; display: grid; gap: 8px; border-bottom: 1px solid var(--line); }
 .d-title h1 { margin: 0; font-size: 19px; font-weight: 700; letter-spacing: 0.02em; }
 .d-sub { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--muted); margin-top: 2px; }
 .d-sub .note { color: var(--accent); }
 
-.tabs { display: flex; gap: 2px; padding: 0 10px; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; flex: none; }
+.tabs { --tab-x: 12px; display: flex; gap: 2px; padding: 0 calc(var(--gutter) - var(--tab-x)); /* 最初のタブの文字をスポット名の左端にそろえる */ border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; flex: none; }
+@media (max-width: 1023px) { .tabs { --tab-x: 11px; } }
 .tabs::-webkit-scrollbar { display: none; }
 .tabs button {
   background: none;
   border: 0;
   border-bottom: 2px solid transparent;
-  padding: 9px 12px 8px;
+  padding: 9px var(--tab-x) 8px;
   color: var(--muted);
   cursor: pointer;
   white-space: nowrap;
@@ -447,7 +459,9 @@ select {
 .tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }
 .tab-body { flex: 1; min-height: 0; position: relative; }
 .tab { position: absolute; inset: 0; display: flex; flex-direction: column; }
-#tabSummary { overflow-y: auto; padding: 12px 14px 80px; display: block; }
+#tabSummary { overflow-y: auto; padding: 16px var(--gutter) calc(32px + var(--sab)); display: block; container-type: inline-size; }
+/* とても広いときは読みやすい幅で止めて、中央に置く */
+#tabSummary > * { max-width: 1040px; margin-inline: auto; }
 
 .frame-tools {
   display: flex;
@@ -509,12 +523,16 @@ html.fs-on body { background: var(--panel); }
 #dFull svg { fill: var(--text); }
 
 /* ---- 予報まとめ ---- */
-.sum-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+.sum-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 16px; }
+/* 詳細の幅に余裕があれば3列×2段にして、表までの距離を縮める（画面ではなく詳細の幅で決める） */
+@container (min-width: 560px) {
+  .sum-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
 .kv {
   background: var(--panel-2);
   border: 1px solid var(--line);
   border-radius: 8px;
-  padding: 7px 10px;
+  padding: 8px 12px;
   display: grid;
   gap: 2px;
   min-width: 0;
@@ -526,7 +544,18 @@ html.fs-on body { background: var(--panel); }
 /* 隣のカードが高くなっても、見出しと値は上に詰める */
 .sum-grid .kv { align-content: start; }
 .kv.road, .kv.dark, .kv.lp { cursor: pointer; }
-.kv.road:hover, .kv.dark:hover, .kv.lp:hover { border-color: var(--line-2); }
+.kv.road:hover, .kv.dark:hover, .kv.lp:hover { border-color: var(--line-field); }
+/* 押すと詳細が開くカードだけ、右端に開閉の印を付ける（標高などの読むだけのカードと見分けられるように） */
+.kv[aria-expanded] { position: relative; }
+.kv[aria-expanded] > b { padding-right: 14px; }
+.kv[aria-expanded]::after {
+  content: "";
+  position: absolute; right: 14px; top: 32px;
+  width: 7px; height: 7px;
+  border: solid var(--muted); border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+.kv[aria-expanded="true"]::after { transform: rotate(225deg); top: 36px; }
 /* 暗い時間（タップで月と太陽の詳細） */
 .moon-detail { margin-top: 6px; font-size: 12px; }
 .moon-detail th { width: auto; padding-right: 10px; }
@@ -556,21 +585,24 @@ html.fs-on body { background: var(--panel); }
 .verdict {
   border-radius: 10px;
   border: 1px solid var(--line);
-  padding: 10px 12px;
-  margin-bottom: 12px;
+  padding: 12px 12px 12px 9px; /* 左の帯（4px）の分を引いて、下のカードと文字の左端をそろえる */
+  margin-bottom: 8px;
   background: var(--panel-2);
   display: grid;
   gap: 6px;
   --vc: var(--muted);
   border-left: 4px solid var(--vc);
 }
+.verdict.loading { color: var(--muted); font-size: 13px; min-height: 78px; align-content: center; } /* 判定が届いたときに下がずれないよう、同じくらいの高さを取っておく（狭いと行が折り返す） */
+@container (max-width: 459px) { .verdict.loading { min-height: 102px; } }
+@container (max-width: 380px) { .verdict.loading { min-height: 125px; } }
 .verdict.good { --vc: var(--good); }
 .verdict.fair { --vc: var(--fair); }
 .verdict.mid { --vc: var(--mid); }
 .verdict.poor { --vc: var(--poor); }
 .verdict.bad { --vc: var(--bad); }
 .v-main { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; font-size: 13px; color: var(--muted); }
-.v-main b { font-size: 17px; color: var(--vc); }
+.v-main b { font-size: 20px; line-height: 1.3; color: var(--vc); }
 .v-main strong { color: var(--text); font-size: 15px; }
 .v-main .warn { color: var(--poor); }
 .v-note { font-size: 11.5px; color: var(--dim); }
@@ -589,7 +621,7 @@ html.fs-on body { background: var(--panel); }
   z-index: 1;
   background: #0a0f1b;
   text-align: left;
-  padding: 0 8px;
+  padding: 0 8px 0 12px;
   white-space: nowrap;
   font-weight: 500;
   color: var(--muted);
@@ -600,7 +632,7 @@ html.fs-on body { background: var(--panel); }
 .heat td.c { background: var(--c); color: var(--t); border: 1px solid #0a0f1b; }
 .heat td.na { color: var(--dim); }
 .heat .r-model .rl { color: var(--text); font-weight: 600; }
-.heat .r-sub .rl { padding-left: 22px; font-size: 11px; }
+.heat .r-sub .rl { padding-left: 24px; font-size: 11px; }
 .heat .r-sub td.c { height: 19px; font-size: 10.5px; }
 .heat .r-avg .rl { color: var(--accent); font-weight: 700; }
 .heat .r-avg td.c { font-weight: 700; border-top: 2px solid #0a0f1b; }
@@ -618,18 +650,18 @@ html.fs-on body { background: var(--panel); }
 .heat .r-wx:first-of-type th, .heat tr.r-wx th { font-size: 11px; }
 .heat td.dew { color: #8fd0ff; font-weight: 700; background: rgba(80, 150, 255, 0.12); }
 .heat td.windy { color: var(--poor); font-weight: 700; }
-.heat-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 8px 2px; font-size: 11.5px; color: var(--muted); }
+.heat-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-block: 8px; font-size: 11.5px; color: var(--muted); }
 .hl { display: inline-flex; align-items: center; gap: 4px; }
 .sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.15); }
 .sw.dewsw { background: rgba(80, 150, 255, 0.35); }
-.sources { font-size: 11px; color: var(--dim); margin: 14px 2px 0; }
+.sources { font-size: 11px; color: var(--dim); margin-block: 16px 0; }
 .sources a { color: var(--muted); }
 
 /* ---------- トースト ---------- */
 .toast {
   position: fixed;
   left: 50%;
-  bottom: 24px;
+  bottom: calc(24px + var(--sab));
   transform: translate(-50%, 20px);
   background: #121a2e;
   border: 1px solid var(--line-2);
@@ -654,35 +686,53 @@ html.mb-native-on .toast.show { transform: translate(-50%, 0); }
 .mobile-nav { display: none; }
 @media (max-width: 899px) {
   body { grid-template-rows: auto 1fr auto; }
-  .topbar { flex-wrap: wrap; gap: 6px 8px; padding: 8px 12px; }
+  .topbar { flex-wrap: wrap; gap: 6px 8px; }
   .brand span { font-size: 14px; }
   .icon-btn { width: 30px; height: 30px; }
-  .map-panel { width: 176px; padding: 8px; gap: 6px; left: 10px; }
-  .map-panel-open { left: 10px; }
+  .map-panel, .map-panel-open { left: calc(10px + var(--sal)); }
+  .map-pane .maplibregl-ctrl-top-left, .map-pane .maplibregl-ctrl-bottom-left { left: var(--sal); }
+  .map-pane .maplibregl-ctrl-top-right, .map-pane .maplibregl-ctrl-bottom-right { right: var(--sar); }
   .layout { grid-template-columns: 1fr; }
   .layout > .pane { display: none; }
   .layout[data-view="list"] .list-pane,
   .layout[data-view="map"] .map-pane,
   .layout[data-view="detail"] .detail-pane { display: flex; }
   .layout[data-view="map"] .map-pane { display: block; }
-  .list-pane, .detail-pane { border: 0; }
+  .list-pane, .detail-pane { border: 0; padding-left: var(--sal); padding-right: var(--sar); }
   .detail-pane .empty { margin: 40px auto; }
-  .map-panel { width: 190px; padding: 8px; }
-  .sum-grid { gap: 6px; }
-  .sum-grid .kv { padding: 6px 8px; }
-  #sumNsb { grid-column: span 2; }
-  #tabSummary { padding: 10px 10px 40px; }
+  .map-panel { width: 190px; padding: 8px; gap: 6px; }
+  #tabSummary { padding-block: 12px 24px; }
+  .spot-list { padding-bottom: 24px; }
   .mobile-nav {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     border-top: 1px solid var(--line);
     background: var(--panel);
-    padding-bottom: env(safe-area-inset-bottom);
+    padding: 0 var(--sar) var(--sab) var(--sal);
   }
   .mobile-nav button { background: none; border: 0; padding: 11px 0; color: var(--muted); font-size: 13.5px; cursor: pointer; }
   .mobile-nav button[aria-current] { color: var(--accent); font-weight: 700; box-shadow: inset 0 2px 0 var(--accent); }
-  .toast { bottom: 70px; }
+  .toast { bottom: calc(70px + var(--sab)); }
   .frames-split { grid-template-rows: 1fr 1fr; }
+}
+/* 中くらいの幅（iPad の縦・横向きのスマホ・小さくしたウィンドウ）：左に一覧を出したままにし、右で地図と詳細を切り替える */
+@media (min-width: 700px) and (max-width: 899px) {
+  body { --lw: calc(clamp(260px, 34vw, 300px) + var(--sal)); grid-template-columns: var(--lw) minmax(0, 1fr); }
+  .topbar { grid-column: 1 / -1; }
+  .layout { display: contents; }
+  .layout > .list-pane { display: flex; grid-area: 2 / 1 / 4 / 2; padding-right: 0; border-right: 1px solid var(--line); }
+  .layout > .map-pane, .layout > .detail-pane { grid-area: 2 / 2 / 3 / 3; padding-left: 0; }
+  .layout[data-view="list"] .map-pane { display: block; } /* 一覧は左にあるので、右には地図を出す */
+  .map-panel, .map-panel-open { left: 10px; }
+  .map-pane .maplibregl-ctrl-top-left, .map-pane .maplibregl-ctrl-bottom-left { left: 0; }
+  .spot-list { padding-bottom: calc(24px + var(--sab)); }
+  .mobile-nav { grid-area: 3 / 2 / 4 / 3; grid-template-columns: repeat(2, 1fr); padding-left: 0; }
+  .mobile-nav [data-view="list"] { display: none; }
+  .layout[data-view="list"] ~ .mobile-nav [data-view="map"] { color: var(--accent); font-weight: 700; box-shadow: inset 0 2px 0 var(--accent); }
+}
+/* 幅の狭いスマホでは、5つのタブがなるべく1画面に収まるように間を詰める */
+@media (max-width: 480px) {
+  .tabs { --tab-x: 7px; gap: 0; }
 }
 
 /* ---------- スポット追加 ---------- */
@@ -754,6 +804,7 @@ html.mb-native-on .toast.show { transform: translate(-50%, 0); }
 /* 「全画面」と「ルート」を右端にまとめる */
 .d-links { margin-left: auto; display: flex; gap: 6px; }
 .d-links .route-btn { margin-left: 0; }
+@media (max-width: 480px) { .d-links { margin-left: 0; } } /* スマホで折り返したときは、スポット名と同じ左端から並べる */
 .route-btn:hover { border-color: var(--line-2); }
 
 /* 場所検索の結果 */
@@ -779,6 +830,14 @@ html.mb-native-on .toast.show { transform: translate(-50%, 0); }
 
 /* ---------- 同期表示 ---------- */
 #listCount { white-space: nowrap; }
+.list-meta button { flex: none; }
+/* 一覧の幅が狭いときは、件数とボタンを2段に分ける */
+.list-tools { container-type: inline-size; }
+.list-meta { flex-wrap: wrap; }
+@container (max-width: 269px) {
+  .list-meta #listCount { flex-basis: 100%; }
+  .list-meta .spacer { display: none; }
+}
 
 /* ---------- 現地の様子：ストリートビュー位置を選ぶ地図 ---------- */
 .sv-map-wrap { position: relative; min-height: 0; background: #0a0f1b; }
@@ -977,7 +1036,7 @@ body.io-busy .io button { pointer-events: none; opacity: 0.6; }
 }
 /* スマホの上の段は低く（約45px）：ボタンの見た目は 36px にし、押せる範囲は ::before で上下に 4px ずつ広げて 44px のまま（横はとなりと重ならない分だけ） */
 @media (max-width: 899px) and (pointer: coarse) {
-  .topbar { padding-top: 4px; padding-bottom: 4px; }
+  .topbar { padding-top: calc(4px + var(--sat)); padding-bottom: 4px; }
   .topbar .icon-btn, .topbar .help-btn { width: 36px; height: 36px; min-height: 36px; }
   .np-arrow, .np-cur { min-height: 36px; }
   .topbar .icon-btn, .topbar .help-btn, .np-arrow, .np-cur { position: relative; }

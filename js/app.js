@@ -1297,7 +1297,8 @@ async function renderSummary() {
   const token = ++summaryToken;
   const box = $("#tabSummary");
   const info = nightInfo(state.nights[state.night], s.lat, s.lng);
-  box.innerHTML = `${astroHtml(s, info, null)}<div class="heat-wrap"><div class="loading-line">4モデルの雲量予報を取得中…</div></div>`;
+  // いちばん知りたい「晴れるか」の判定を先頭に置く。届くまでは同じ場所を空けておき、カードが下へずれないようにする
+  box.innerHTML = `<div class="verdict loading">判定を計算中…</div>${astroHtml(s, info, null)}<div class="heat-wrap"><div class="loading-line">4モデルの雲量予報を取得中…</div></div>`;
 
   if (s.custom && s.lp === undefined) {
     sampleLP(s.lat, s.lng)
@@ -1328,13 +1329,14 @@ async function renderSummary() {
     d = await fetchDetail(s.lat, s.lng);
   } catch (e) {
     if (token !== summaryToken) return;
+    $(".verdict.loading", box)?.remove();
     $(".heat-wrap", box).innerHTML = `<div class="loading-line err">雲量予報を取得できませんでした（${esc(e.message)}）</div>`;
     const road = $("#sumRoad");
     if (road) road.outerHTML = roadKv(s, info, false);
     return;
   }
   if (token !== summaryToken) return;
-  box.innerHTML = astroHtml(s, info, d) + verdictHtml(d, info) + heatmapHtml(d, info, s) + sourcesHtml();
+  box.innerHTML = verdictHtml(d, info) + astroHtml(s, info, d) + heatmapHtml(d, info, s) + sourcesHtml();
   $("#layersToggle", box)?.addEventListener("change", (e) => {
     setSetting("showLayers", e.target.checked);
     renderSummary();
